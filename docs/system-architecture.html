@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>System Architecture · Multi-Tenant AI Chatbot SaaS</title>
+<style>
+:root{
+  --bg:#070a12;--bg2:#0b1020;--panel:rgba(14,20,38,.72);--panel2:rgba(18,26,48,.8);
+  --line:rgba(34,48,79,.6);--line-soft:rgba(26,37,64,.5);
+  --txt:#e6ecf7;--dim:#9aa8c4;--mut:#6b7a99;
+  --auth:#5b8def;--rag:#a06bff;--sla:#f5a524;--chatwoot:#22c7b8;--jira:#2684ff;--ai:#ff5fa2;--plat:#8693ad;
+  --ok:#34d399;--warn:#fbbf24;--crit:#f87171;
+  --font:'Segoe UI',Roboto,-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif;
+  --mono:'SF Mono','Cascadia Code',Consolas,'Liberation Mono',Menlo,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--font);background:var(--bg);color:var(--txt);line-height:1.55;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;z-index:-2;
+  background:
+    radial-gradient(55vw 55vw at 10% 5%,rgba(124,58,237,.15),transparent 60%),
+    radial-gradient(50vw 50vw at 90% 10%,rgba(38,132,255,.12),transparent 60%),
+    radial-gradient(45vw 45vw at 80% 90%,rgba(34,199,184,.10),transparent 60%),
+    radial-gradient(40vw 40vw at 15% 85%,rgba(245,165,36,.08),transparent 60%);
+  animation:drift 24s ease-in-out infinite alternate}
+body::after{content:"";position:fixed;inset:0;z-index:-2;
+  background:linear-gradient(transparent 0,transparent calc(100% - 1px),rgba(40,60,100,.04) 100%),
+    linear-gradient(90deg,transparent 0,transparent calc(100% - 1px),rgba(40,60,100,.04) 100%);
+  background-size:48px 48px;mask-image:radial-gradient(circle at 50% 30%,#000,transparent 85%)}
+@keyframes drift{0%{transform:translate3d(0,0,0) scale(1)}100%{transform:translate3d(0,-2%,0) scale(1.06)}}
+::selection{background:rgba(124,58,237,.4)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:var(--bg2)}
+::-webkit-scrollbar-thumb{background:#22304f;border-radius:5px}
+::-webkit-scrollbar-thumb:hover{background:#33476f}
+
+.wrap{max-width:1280px;margin:0 auto;padding:0 24px}
+
+/* GLASS PANEL */
+.glass{background:var(--panel);border:1px solid var(--line);border-radius:20px;backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);box-shadow:0 8px 32px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.04)}
+
+/* HERO */
+.hero{text-align:center;padding:64px 0 40px;position:relative}
+.badge{display:inline-flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);background:rgba(124,58,237,.08);border:1px solid var(--line);border-radius:999px;padding:7px 16px;margin-bottom:24px;backdrop-filter:blur(8px)}
+.badge .dot{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 10px var(--ok);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+h1{font-size:clamp(28px,5vw,52px);font-weight:800;letter-spacing:-.02em;line-height:1.05;margin-bottom:14px;
+  background:linear-gradient(100deg,#fff 8%,#a9c2ff 38%,#c4a3ff 62%,#7be3d6 92%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.subtitle{color:var(--dim);font-size:clamp(14px,1.8vw,18px);max-width:700px;margin:0 auto}
+.hero-stats{display:flex;justify-content:center;gap:32px;margin-top:32px;flex-wrap:wrap}
+.hstat{text-align:center}
+.hstat .val{font-size:clamp(28px,3vw,38px);font-weight:800;font-family:var(--mono);background:linear-gradient(135deg,var(--auth),var(--rag));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hstat .lbl{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--mut);margin-top:2px}
+
+/* DOMAIN LEGEND */
+.legend{display:flex;justify-content:center;gap:12px;margin-top:28px;flex-wrap:wrap}
+.lg{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim);padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.02)}
+.lg .orb{width:9px;height:9px;border-radius:50%}
+.d-auth{background:var(--auth)}.d-rag{background:var(--rag)}.d-sla{background:var(--sla)}.d-chatwoot{background:var(--chatwoot)}.d-jira{background:var(--jira)}.d-ai{background:var(--ai)}.d-plat{background:var(--plat)}
+
+/* SECTION */
+.section{padding:40px 0;opacity:0;transform:translateY(30px);transition:opacity .7s ease,transform .7s ease}
+.section.visible{opacity:1;transform:translateY(0)}
+.sec-head{margin-bottom:28px}
+.sec-head .num{font-family:var(--mono);font-size:12px;color:var(--mut);letter-spacing:.1em}
+.sec-head h2{font-size:clamp(22px,3vw,32px);font-weight:700;margin:4px 0 8px;letter-spacing:-.01em}
+.sec-head p{color:var(--dim);font-size:14px;max-width:700px}
+
+/* SVG ARCHITECTURE MAP */
+.arch-map{position:relative;padding:30px;min-height:500px}
+.arch-svg{width:100%;height:auto}
+.arch-node{cursor:pointer;transition:filter .3s}
+.arch-node:hover{filter:brightness(1.3) drop-shadow(0 0 12px currentColor)}
+.arch-node rect,.arch-node circle{transition:all .3s}
+.arch-node:hover rect,.arch-node:hover circle{stroke-width:2.5}
+.flow-dot{r:3;animation:dotflow 3s linear infinite}
+@keyframes dotflow{0%{offset-distance:0%;opacity:0}10%{opacity:1}90%{opacity:1}100%{offset-distance:100%;opacity:0}}
+
+/* PIPELINE */
+.pipe{display:flex;overflow-x:auto;gap:0;padding:20px 0;scroll-snap-type:x mandatory}
+.pipe-stage{flex:0 0 220px;scroll-snap-align:center;position:relative;padding:0 8px}
+.pipe-card{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:16px;min-height:180px;position:relative;overflow:hidden;transition:all .3s}
+.pipe-card:hover{transform:translateY(-4px);box-shadow:0 12px 40px rgba(0,0,0,.4)}
+.pipe-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+.pipe-card[data-c="rag"]::before{background:linear-gradient(90deg,var(--rag),var(--ai))}
+.pipe-card[data-c="sla"]::before{background:linear-gradient(90deg,var(--sla),var(--crit))}
+.pipe-card[data-c="chatwoot"]::before{background:linear-gradient(90deg,var(--chatwoot),var(--jira))}
+.pipe-num{position:absolute;top:12px;right:14px;font-family:var(--mono);font-size:24px;font-weight:800;opacity:.15}
+.pipe-card h4{font-size:13px;font-weight:700;margin-bottom:8px;line-height:1.3}
+.pipe-card .svc{font-size:10px;font-family:var(--mono);color:var(--mut);display:block;margin-bottom:6px}
+.pipe-card p{font-size:11.5px;color:var(--dim);line-height:1.45}
+.pipe-arrow{display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:20px;flex:0 0 24px;animation:pulse-arrow 2s infinite}
+@keyframes pulse-arrow{0%,100%{opacity:.4}50%{opacity:.8}}
+.pipe-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.pipe-tags span{font-size:9px;padding:2px 6px;border-radius:4px;background:rgba(255,255,255,.06);color:var(--mut);font-family:var(--mono)}
+
+/* MODULE GRID */
+.mod-filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
+.mfilter{font-size:12px;padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--dim);cursor:pointer;transition:all .25s}
+.mfilter:hover{border-color:var(--auth);color:var(--auth)}
+.mfilter.active{background:var(--auth);color:#fff;border-color:var(--auth)}
+.mod-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.mod-card{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:16px;transition:all .3s;position:relative;overflow:hidden}
+.mod-card:hover{transform:translateY(-3px);border-color:var(--line-soft);box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.mod-card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px}
+.mod-card[data-dom="auth"]::before{background:var(--auth)}
+.mod-card[data-dom="rag"]::before{background:var(--rag)}
+.mod-card[data-dom="ai"]::before{background:var(--ai)}
+.mod-card[data-dom="sla"]::before{background:var(--sla)}
+.mod-card[data-dom="chatwoot"]::before{background:var(--chatwoot)}
+.mod-card[data-dom="jira"]::before{background:var(--jira)}
+.mod-card[data-dom="plat"]::before{background:var(--plat)}
+.mod-card .mname{font-size:14px;font-weight:700;margin-bottom:4px}
+.mod-card .mdesc{font-size:12px;color:var(--dim);margin-bottom:8px;line-height:1.4}
+.mod-card .mdeps{display:flex;flex-wrap:wrap;gap:4px}
+.mod-card .mdeps span{font-size:9px;padding:2px 6px;border-radius:4px;background:rgba(255,255,255,.05);color:var(--mut)}
+
+/* SLA CARDS */
+.sla-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-bottom:24px}
+.sla-card{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:18px;text-align:center;position:relative;overflow:hidden;transition:all .3s}
+.sla-card:hover{transform:translateY(-3px)}
+.sla-card .icon{font-size:28px;margin-bottom:6px}
+.sla-card .pri{font-size:14px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.sla-card .targets{font-size:11px;color:var(--dim);margin-top:8px;line-height:1.5}
+.sla-card .targets b{color:var(--txt)}
+
+/* STATE MACHINE */
+.state-flow{display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap;padding:20px}
+.state-box{padding:10px 20px;border-radius:10px;font-size:13px;font-weight:600;min-width:100px;text-align:center}
+.state-arr{color:var(--mut);font-size:18px}
+.sb-ok{background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.3);color:var(--ok)}
+.sb-warn{background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.3);color:var(--warn)}
+.sb-crit{background:rgba(248,113,113,.12);border:1px solid rgba(248,113,113,.3);color:var(--crit)}
+.sb-esc{background:rgba(255,95,162,.12);border:1px solid rgba(255,95,162,.3);color:var(--ai)}
+
+/* DB ENTITIES */
+.db-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.db-group{margin-bottom:20px}
+.db-group-title{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.db-group-title .orb{width:8px;height:8px;border-radius:50%}
+.db-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:8px}
+.db-card{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:11px;transition:all .25s}
+.db-card:hover{border-color:var(--line-soft);transform:scale(1.03)}
+.db-card .tn{font-weight:700;font-size:12px;margin-bottom:2px}
+.db-card .tt{font-family:var(--mono);font-size:9px;color:var(--mut)}
+.db-card .tf{margin-top:4px;display:flex;flex-wrap:wrap;gap:2px}
+.db-card .tf span{font-size:8px;padding:1px 4px;border-radius:3px;background:rgba(255,255,255,.05);color:var(--mut)}
+
+/* LLM CHAIN */
+.llm-chain{display:flex;align-items:center;gap:0;flex-wrap:wrap;padding:16px 0}
+.llm-node{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px 18px;text-align:center;min-width:120px;position:relative}
+.llm-node .lname{font-weight:700;font-size:13px}
+.llm-node .lsub{font-size:10px;color:var(--mut);margin-top:3px;font-family:var(--mono)}
+.llm-arr{color:var(--mut);font-size:16px;padding:0 8px;animation:pulse-arrow 2s infinite}
+
+/* TUNABLES TABLE */
+.tunables{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.tun{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:11px}
+.tun .tk{font-family:var(--mono);font-weight:700;color:var(--rag);font-size:10px}
+.tun .tv{font-size:16px;font-weight:700;font-family:var(--mono);margin:2px 0}
+.tun .td{color:var(--mut);font-size:10px}
+
+/* NAV */
+.nav{position:sticky;top:0;z-index:100;background:rgba(7,10,18,.85);backdrop-filter:blur(16px);border-bottom:1px solid var(--line);padding:10px 0}
+.nav-inner{display:flex;gap:4px;overflow-x:auto;max-width:1280px;margin:0 auto;padding:0 24px}
+.nav a{font-size:12px;color:var(--dim);text-decoration:none;padding:6px 14px;border-radius:8px;white-space:nowrap;transition:all .2s}
+.nav a:hover{color:var(--txt);background:rgba(255,255,255,.05)}
+
+footer{text-align:center;padding:40px 0;color:var(--mut);font-size:12px;border-top:1px solid var(--line);margin-top:40px}
+
+@media(max-width:768px){
+  .hero-stats{gap:16px}
+  .pipe{flex-wrap:nowrap;overflow-x:auto}
+  .pipe-arrow{display:none}
+}
+</style>
+</head>
+<body>
+
+<nav class="nav"><div class="nav-inner">
+  <a href="#arch">Architecture</a>
+  <a href="#modules">Modules</a>
+  <a href="#rag">RAG Pipeline</a>
+  <a href="#sla">SLA System</a>
+  <a href="#db">Database</a>
+  <a href="#llm">LLM Chain</a>
+  <a href="#flow">Data Flow</a>
+</div></nav>
+
+<div class="wrap">
+
+<!-- HERO -->
+<div class="hero">
+  <div class="badge"><span class="dot"></span> Live System Architecture</div>
+  <h1>Multi-Tenant AI Chatbot SaaS</h1>
+  <p class="subtitle">NestJS 10 + React 19 + Prisma + pgvector + Bull — tối ưu tiếng Việt, tích hợp Chatwoot, Jira, Zalo OA</p>
+  <div class="hero-stats">
+    <div class="hstat"><div class="val">24</div><div class="lbl">Modules</div></div>
+    <div class="hstat"><div class="val">26</div><div class="lbl">Tables</div></div>
+    <div class="hstat"><div class="val">768</div><div class="lbl">Vector Dim</div></div>
+    <div class="hstat"><div class="val">10m</div><div class="lbl">SLA Cron</div></div>
+    <div class="hstat"><div class="val">RRF</div><div class="lbl">k=60</div></div>
+  </div>
+  <div class="legend">
+    <span class="lg"><span class="orb d-auth"></span>Auth</span>
+    <span class="lg"><span class="orb d-rag"></span>RAG</span>
+    <span class="lg"><span class="orb d-ai"></span>AI</span>
+    <span class="lg"><span class="orb d-sla"></span>SLA</span>
+    <span class="lg"><span class="orb d-chatwoot"></span>Chatwoot</span>
+    <span class="lg"><span class="orb d-jira"></span>Jira</span>
+    <span class="lg"><span class="orb d-plat"></span>Platform</span>
+  </div>
+</div>
+
+
+<!-- ====================== ARCHITECTURE MAP ====================== -->
+<div class="section" id="arch">
+  <div class="sec-head">
+    <div class="num">01 / ARCHITECTURE</div>
+    <h2>High-Level Architecture</h2>
+    <p>End-to-end infrastructure map — from customer channels through NestJS API gateway to data infrastructure and background workers.</p>
+  </div>
+  <div class="glass arch-map">
+    <svg class="arch-svg" viewBox="0 0 1200 620" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="g-chatwoot" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#22c7b8" stop-opacity=".3"/><stop offset="100%" stop-color="#0d9488" stop-opacity=".15"/></linearGradient>
+        <linearGradient id="g-api" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#5b8def" stop-opacity=".3"/><stop offset="100%" stop-color="#3b6fd4" stop-opacity=".15"/></linearGradient>
+        <linearGradient id="g-rag" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#a06bff" stop-opacity=".3"/><stop offset="100%" stop-color="#7c3aed" stop-opacity=".15"/></linearGradient>
+        <linearGradient id="g-ai" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ff5fa2" stop-opacity=".3"/><stop offset="100%" stop-color="#e11d74" stop-opacity=".15"/></linearGradient>
+        <linearGradient id="g-sla" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f5a524" stop-opacity=".3"/><stop offset="100%" stop-color="#d97706" stop-opacity=".15"/></linearGradient>
+        <linearGradient id="g-jira" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#2684ff" stop-opacity=".3"/><stop offset="100%" stop-color="#0b5cd6" stop-opacity=".15"/></linearGradient>
+        <linearGradient id="g-plat" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#8693ad" stop-opacity=".3"/><stop offset="100%" stop-color="#5c6a86" stop-opacity=".15"/></linearGradient>
+        <filter id="glow"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      </defs>
+
+      <!-- Connection paths -->
+      <g stroke-width="1.5" fill="none" opacity=".5">
+        <!-- Entry → API -->
+        <path id="p1" d="M150,70 C300,70 350,140 500,140" stroke="#22c7b8" stroke-dasharray="5 5"><animate attributeName="stroke-dashoffset" from="20" to="0" dur="1.5s" repeatCount="indefinite"/></path>
+        <path id="p2" d="M600,70 C550,70 580,140 600,140" stroke="#22c7b8" stroke-dasharray="5 5"><animate attributeName="stroke-dashoffset" from="20" to="0" dur="1.5s" repeatCount="indefinite"/></path>
+        <path id="p3" d="M1050,70 C800,70 750,140 700,140" stroke="#2684ff" stroke-dasharray="5 5"><animate attributeName="stroke-dashoffset" from="20" to="0" dur="1.5s" repeatCount="indefinite"/></path>
+        <!-- API → Infra -->
+        <path d="M500,195 C400,195 350,320 250,320" stroke="#a06bff" stroke-dasharray="5 5"><animate attributeName="stroke-dashoffset" from="20" to="0" dur="2s" repeatCount="indefinite"/></path>
+        <path d="M600,195 C600,250 600,270 600,320" stroke="#f5a524" stroke-dasharray="5 5"><animate attributeName="stroke-dashoffset" from="20" to="0" dur="2s" repeatCount="indefinite"/></path>
+        <path d="M700,195 C800,195 850,320 950,320" stroke="#a06bff" stroke-dasharray="5 5"><animate attributeName="stroke-dashoffset" from="20" to="0" dur="2s" repeatCount="indefinite"/></path>
+        <!-- Infra → Workers -->
+        <path d="M250,375 C250,440 350,470 450,470" stroke="#8693ad" stroke-dasharray="5 5"><animate attributeName="stroke-dashoffset" from="20" to="0" dur="2.5s" repeatCount="indefinite"/></path>
+        <path d="M600,375 C600,420 600,440 600,470" stroke="#8693ad" stroke-dasharray="5 5"><animate attributeName="stroke-dashoffset" from="20" to="0" dur="2.5s" repeatCount="indefinite"/></path>
+        <path d="M950,375 C950,440 850,470 750,470" stroke="#8693ad" stroke-dasharray="5 5"><animate attributeName="stroke-dashoffset" from="20" to="0" dur="2.5s" repeatCount="indefinite"/></path>
+      </g>
+
+      <!-- Animated dots on paths -->
+      <circle r="3" fill="#22c7b8" filter="url(#glow)"><animateMotion dur="3s" repeatCount="indefinite"><mpath href="#p1"/></animateMotion></circle>
+      <circle r="3" fill="#2684ff" filter="url(#glow)"><animateMotion dur="3s" repeatCount="indefinite" begin="0.5s"><mpath href="#p3"/></animateMotion></circle>
+      <circle r="3" fill="#a06bff" filter="url(#glow)"><animateMotion dur="4s" repeatCount="indefinite"><mpath href="#p1"/></animateMotion></circle>
+
+      <!-- Layer labels -->
+      <text x="20" y="75" fill="#6b7a99" font-size="10" font-family="monospace" letter-spacing="1">CHANNELS</text>
+      <text x="20" y="145" fill="#6b7a99" font-size="10" font-family="monospace" letter-spacing="1">GATEWAY</text>
+      <text x="20" y="325" fill="#6b7a99" font-size="10" font-family="monospace" letter-spacing="1">INFRASTRUCTURE</text>
+      <text x="20" y="475" fill="#6b7a99" font-size="10" font-family="monospace" letter-spacing="1">WORKERS</text>
+
+      <!-- ENTRY LAYER -->
+      <g class="arch-node" style="color:#22c7b8">
+        <rect x="80" y="45" width="140" height="50" rx="12" fill="url(#g-chatwoot)" stroke="#22c7b8" stroke-width="1.5"/>
+        <text x="150" y="68" text-anchor="middle" fill="#e6ecf7" font-size="13" font-weight="700">💬 Zalo OA</text>
+        <text x="150" y="84" text-anchor="middle" fill="#9aa8c4" font-size="9">Webhook → Bridge</text>
+      </g>
+      <g class="arch-node" style="color:#22c7b8">
+        <rect x="530" y="45" width="140" height="50" rx="12" fill="url(#g-chatwoot)" stroke="#22c7b8" stroke-width="1.5"/>
+        <text x="600" y="68" text-anchor="middle" fill="#e6ecf7" font-size="13" font-weight="700">🎯 Chatwoot</text>
+        <text x="600" y="84" text-anchor="middle" fill="#9aa8c4" font-size="9">Webhook + Agent API</text>
+      </g>
+      <g class="arch-node" style="color:#2684ff">
+        <rect x="980" y="45" width="140" height="50" rx="12" fill="url(#g-jira)" stroke="#2684ff" stroke-width="1.5"/>
+        <text x="1050" y="68" text-anchor="middle" fill="#e6ecf7" font-size="13" font-weight="700">📋 Jira</text>
+        <text x="1050" y="84" text-anchor="middle" fill="#9aa8c4" font-size="9">Bidirectional Sync</text>
+      </g>
+
+      <!-- GATEWAY LAYER -->
+      <g class="arch-node" style="color:#5b8def">
+        <rect x="420" y="115" width="160" height="80" rx="14" fill="url(#g-api)" stroke="#5b8def" stroke-width="1.5"/>
+        <text x="500" y="140" text-anchor="middle" fill="#e6ecf7" font-size="13" font-weight="700">🛡️ Auth Layer</text>
+        <text x="500" y="156" text-anchor="middle" fill="#9aa8c4" font-size="9">JWT · RBAC · RLS</text>
+        <text x="500" y="172" text-anchor="middle" fill="#9aa8c4" font-size="9">TenantContext (CLS)</text>
+        <text x="500" y="186" text-anchor="middle" fill="#6b7a99" font-size="8">HMAC signature guards</text>
+      </g>
+      <g class="arch-node" style="color:#ff5fa2">
+        <rect x="590" y="115" width="160" height="80" rx="14" fill="url(#g-ai)" stroke="#ff5fa2" stroke-width="1.5"/>
+        <text x="670" y="140" text-anchor="middle" fill="#e6ecf7" font-size="13" font-weight="700">🧭 Orchestrator</text>
+        <text x="670" y="156" text-anchor="middle" fill="#9aa8c4" font-size="9">Segment → Match</text>
+        <text x="670" y="172" text-anchor="middle" fill="#9aa8c4" font-size="9">→ Ticket → RAG Reply</text>
+        <text x="670" y="186" text-anchor="middle" fill="#6b7a99" font-size="8">confidence-gated</text>
+      </g>
+
+      <!-- RAG + React -->
+      <g class="arch-node" style="color:#a06bff">
+        <rect x="310" y="115" width="100" height="50" rx="12" fill="url(#g-rag)" stroke="#a06bff" stroke-width="1.5"/>
+        <text x="360" y="138" text-anchor="middle" fill="#e6ecf7" font-size="12" font-weight="700">🔎 RAG</text>
+        <text x="360" y="152" text-anchor="middle" fill="#9aa8c4" font-size="8">Vector + FTS</text>
+      </g>
+      <g class="arch-node" style="color:#5b8def">
+        <rect x="760" y="115" width="100" height="50" rx="12" fill="url(#g-api)" stroke="#5b8def" stroke-width="1.5"/>
+        <text x="810" y="138" text-anchor="middle" fill="#e6ecf7" font-size="12" font-weight="700">⚛️ React</text>
+        <text x="810" y="152" text-anchor="middle" fill="#9aa8c4" font-size="8">SPA · shadcn</text>
+      </g>
+
+      <!-- INFRA LAYER -->
+      <g class="arch-node" style="color:#2684ff">
+        <rect x="160" y="295" width="180" height="80" rx="14" fill="url(#g-jira)" stroke="#2684ff" stroke-width="1.5"/>
+        <text x="250" y="320" text-anchor="middle" fill="#e6ecf7" font-size="13" font-weight="700">🐘 PostgreSQL</text>
+        <text x="250" y="336" text-anchor="middle" fill="#9aa8c4" font-size="9">26 tables · RLS</text>
+        <text x="250" y="350" text-anchor="middle" fill="#9aa8c4" font-size="9">pgvector HNSW</text>
+        <text x="250" y="364" text-anchor="middle" fill="#6b7a99" font-size="8">vector(768) cosine</text>
+      </g>
+      <g class="arch-node" style="color:#f5a524">
+        <rect x="510" y="295" width="180" height="80" rx="14" fill="url(#g-sla)" stroke="#f5a524" stroke-width="1.5"/>
+        <text x="600" y="320" text-anchor="middle" fill="#e6ecf7" font-size="13" font-weight="700">🟥 Redis + Bull</text>
+        <text x="600" y="336" text-anchor="middle" fill="#9aa8c4" font-size="9">message-buffer queue</text>
+        <text x="600" y="350" text-anchor="middle" fill="#9aa8c4" font-size="9">ai-response queue</text>
+        <text x="600" y="364" text-anchor="middle" fill="#6b7a99" font-size="8">debounce 20s · 3 retries</text>
+      </g>
+      <g class="arch-node" style="color:#a06bff">
+        <rect x="860" y="295" width="180" height="80" rx="14" fill="url(#g-rag)" stroke="#a06bff" stroke-width="1.5"/>
+        <text x="950" y="320" text-anchor="middle" fill="#e6ecf7" font-size="13" font-weight="700">🧠 Ollama + Gemini</text>
+        <text x="950" y="336" text-anchor="middle" fill="#9aa8c4" font-size="9">nomic-embed-text</text>
+        <text x="950" y="350" text-anchor="middle" fill="#9aa8c4" font-size="9">LLM provider chain</text>
+        <text x="950" y="364" text-anchor="middle" fill="#6b7a99" font-size="8">local-first · fallback</text>
+      </g>
+
+      <!-- WORKER LAYER -->
+      <g class="arch-node" style="color:#ff5fa2">
+        <rect x="370" y="445" width="160" height="65" rx="14" fill="url(#g-ai)" stroke="#ff5fa2" stroke-width="1.5"/>
+        <text x="450" y="470" text-anchor="middle" fill="#e6ecf7" font-size="13" font-weight="700">⚙️ AI Worker</text>
+        <text x="450" y="486" text-anchor="middle" fill="#9aa8c4" font-size="9">Orchestrator jobs</text>
+        <text x="450" y="500" text-anchor="middle" fill="#6b7a99" font-size="8">≥0.70 → reply</text>
+      </g>
+      <g class="arch-node" style="color:#f5a524">
+        <rect x="520" y="445" width="160" height="65" rx="14" fill="url(#g-sla)" stroke="#f5a524" stroke-width="1.5"/>
+        <text x="600" y="470" text-anchor="middle" fill="#e6ecf7" font-size="13" font-weight="700">⏱️ SLA Cron</text>
+        <text x="600" y="486" text-anchor="middle" fill="#9aa8c4" font-size="9">Breach risk · Escalation</text>
+        <text x="600" y="500" text-anchor="middle" fill="#6b7a99" font-size="8">every 10 min</text>
+      </g>
+      <g class="arch-node" style="color:#8693ad">
+        <rect x="670" y="445" width="160" height="65" rx="14" fill="url(#g-plat)" stroke="#8693ad" stroke-width="1.5"/>
+        <text x="750" y="470" text-anchor="middle" fill="#e6ecf7" font-size="13" font-weight="700">📊 Monitoring</text>
+        <text x="750" y="486" text-anchor="middle" fill="#9aa8c4" font-size="9">Prometheus · BullBoard</text>
+        <text x="750" y="500" text-anchor="middle" fill="#6b7a99" font-size="8">/admin/queues</text>
+      </g>
+    </svg>
+  </div>
+  <div class="glass" style="padding:16px 20px;margin-top:14px;display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--dim)">
+    <span><span class="kbd" style="font-family:var(--mono);font-size:10px;padding:2px 6px;border-radius:4px;background:rgba(255,255,255,.06);color:var(--rag)">AI_ENABLED_INBOXES</span> gates orchestrator</span>
+    <span><span class="kbd" style="font-family:var(--mono);font-size:10px;padding:2px 6px;border-radius:4px;background:rgba(255,255,255,.06);color:var(--sla)">AI_AUTO_REPLY_ENABLED</span> toggle auto-send</span>
+    <span><span class="kbd" style="font-family:var(--mono);font-size:10px;padding:2px 6px;border-radius:4px;background:rgba(255,255,255,.06);color:var(--crit)">AI_CONFIDENCE_THRESHOLD</span> = 0.70</span>
+    <span><span class="kbd" style="font-family:var(--mono);font-size:10px;padding:2px 6px;border-radius:4px;background:rgba(255,255,255,.06);color:var(--chatwoot)">KB_LEARNING_ENABLED</span> learning loop</span>
+  </div>
+</div>
+
+
+<!-- ====================== MODULES ====================== -->
+<div class="section" id="modules">
+  <div class="sec-head">
+    <div class="num">02 / MODULES</div>
+    <h2>24 Backend Modules</h2>
+    <p>Every feature module in apps/api/src, grouped by domain. Click a domain filter to focus.</p>
+  </div>
+  <div class="mod-filters" id="modFilters">
+    <button class="mfilter active" data-f="all">All (24)</button>
+    <button class="mfilter" data-f="auth">Auth & Identity (3)</button>
+    <button class="mfilter" data-f="rag">RAG & Knowledge (3)</button>
+    <button class="mfilter" data-f="ai">AI / Orchestrator (2)</button>
+    <button class="mfilter" data-f="sla">SLA & Escalation (4)</button>
+    <button class="mfilter" data-f="chatwoot">Chatwoot / Zalo (2)</button>
+    <button class="mfilter" data-f="jira">Jira (1)</button>
+    <button class="mfilter" data-f="plat">Platform & Ops (9)</button>
+  </div>
+  <div class="mod-grid" id="modGrid"></div>
+</div>
+
+<!-- ====================== RAG PIPELINE ====================== -->
+<div class="section" id="rag">
+  <div class="sec-head">
+    <div class="num">03 / RAG PIPELINE</div>
+    <h2>RAG Pipeline</h2>
+    <p>Hybrid retrieval over pgvector — query is system-detected, embedded, searched semantically and lexically, fused with RRF, then judged by LLM before a confidence-scored reply.</p>
+  </div>
+  <div class="glass" style="padding:20px">
+    <div class="pipe" id="ragPipe"></div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px" class="rag-bottom">
+    <div class="glass" style="padding:20px">
+      <h4 style="font-size:14px;margin-bottom:12px">🎚️ Confidence Bands → Routing</h4>
+      <div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap">
+        <div class="state-box sb-ok" style="font-size:11px;padding:8px 14px">high &gt; 0.70</div>
+        <div class="state-box sb-warn" style="font-size:11px;padding:8px 14px">medium &gt; 0.60</div>
+        <div class="state-box sb-warn" style="font-size:11px;padding:8px 14px;opacity:.7">low &gt; 0.45</div>
+        <div class="state-box sb-crit" style="font-size:11px;padding:8px 14px">no_match ≤ 0.45</div>
+      </div>
+      <p style="font-size:12px;color:var(--dim)">LLM judge (<code style="font-family:var(--mono);font-size:10px;color:var(--rag)">RELEVANCE: yes|no</code>) overrides cosine band. Auto-reply fires only when min confidence ≥ 0.70.</p>
+    </div>
+    <div class="glass" style="padding:20px">
+      <h4 style="font-size:14px;margin-bottom:12px">⚙️ Key Tunables</h4>
+      <div class="tunables">
+        <div class="tun"><div class="tk">KB_SEARCH_TOPK</div><div class="tv" style="color:var(--ok)">5</div><div class="td">candidates to LLM</div></div>
+        <div class="tun"><div class="tk">HYBRID_RRF_K</div><div class="tv" style="color:var(--rag)">60</div><div class="td">fusion constant</div></div>
+        <div class="tun"><div class="tk">VECTOR_MIN_SIM</div><div class="tv" style="color:var(--sla)">0.7</div><div class="td">cosine floor</div></div>
+        <div class="tun"><div class="tk">PROBLEM_SIM_HIGH</div><div class="tv" style="color:var(--ai)">0.85</div><div class="td">append to existing</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ====================== SLA SYSTEM ====================== -->
+<div class="section" id="sla">
+  <div class="sec-head">
+    <div class="num">04 / SLA SYSTEM</div>
+    <h2>SLA System</h2>
+    <p>Per-org policies define FRT/RT targets per priority over business hours. A 10-minute cron computes breach risk and auto-escalates.</p>
+  </div>
+  
+  <div class="sla-grid">
+    <div class="sla-card" style="border-left:3px solid var(--crit)"><div class="icon">🔴</div><div class="pri" style="color:var(--crit)">Critical</div><div class="targets">FRT <b>5m</b> · RT <b>2h</b><br>warn @ 50%</div></div>
+    <div class="sla-card" style="border-left:3px solid var(--sla)"><div class="icon">🟠</div><div class="pri" style="color:var(--sla)">High</div><div class="targets">FRT <b>15m</b> · RT <b>4h</b><br>warn @ 65%</div></div>
+    <div class="sla-card" style="border-left:3px solid var(--warn)"><div class="icon">🟡</div><div class="pri" style="color:var(--warn)">Medium</div><div class="targets">FRT <b>60m</b> · RT <b>24h</b><br>warn @ 75%</div></div>
+    <div class="sla-card" style="border-left:3px solid var(--mut)"><div class="icon">⚪</div><div class="pri" style="color:var(--dim)">Low</div><div class="targets">FRT <b>240m</b> · RT <b>48h</b><br>default</div></div>
+  </div>
+
+  <div class="glass" style="padding:20px;margin-bottom:16px">
+    <h4 style="font-size:14px;margin-bottom:16px;text-align:center">🔁 SLA Risk State Machine</h4>
+    <div class="state-flow">
+      <div class="state-box sb-ok">on_track</div>
+      <div class="state-arr">→ remaining ≤ warn →</div>
+      <div class="state-box sb-warn">at_risk</div>
+      <div class="state-arr">→ remaining &lt; 0 →</div>
+      <div class="state-box sb-crit">breached</div>
+      <div class="state-arr">→ auto →</div>
+      <div class="state-box sb-esc">escalated</div>
+    </div>
+    <p style="font-size:11px;color:var(--mut);text-align:center;margin-top:8px">Computed on business minutes (08:30–18:00 Mon–Sat, Asia/Ho_Chi_Minh) minus totalPausedMinutes</p>
+  </div>
+
+  <div class="glass" style="padding:20px">
+    <h4 style="font-size:14px;margin-bottom:14px">📋 SLA Pipeline (7 stages)</h4>
+    <div class="pipe" id="slaPipe"></div>
+  </div>
+</div>
+
+<!-- ====================== DATABASE ====================== -->
+<div class="section" id="db">
+  <div class="sec-head">
+    <div class="num">05 / DATABASE</div>
+    <h2>Database Schema</h2>
+    <p>26 tables · Prisma + pgvector. Organization is the multi-tenant root — every table hangs off organizationId under RLS.</p>
+  </div>
+  <div class="glass" style="padding:20px">
+    <div id="dbRoot"></div>
+    <div style="margin-top:18px;padding:14px;background:rgba(160,107,255,.05);border-radius:10px;border:1px solid var(--line)">
+      <p style="font-size:11px;color:var(--dim)"><b style="color:var(--rag)">★ Vector columns</b> use <code style="font-family:var(--mono);font-size:10px">Unsupported("vector(768)")</code> — Prisma drops embedding field on create, so rows are inserted then updated via raw <code style="font-family:var(--mono);font-size:10px">UPDATE = $1::vector</code>. Present on: KnowledgeChunk, KnowledgeBase, LearnedResponse, Problem.</p>
+    </div>
+  </div>
+</div>
+
+
+<!-- ====================== LLM CHAIN ====================== -->
+<div class="section" id="llm">
+  <div class="sec-head">
+    <div class="num">06 / LLM CHAIN</div>
+    <h2>LLM Provider Chain</h2>
+    <p>Providers configured by name via LLM_PRIMARY / LLM_FALLBACK. On 429 or timeout, fails over to next provider.</p>
+  </div>
+  
+  <div class="glass" style="padding:20px;margin-bottom:14px">
+    <h4 style="font-size:13px;margin-bottom:14px">💬 Chat / RAG Reply — <span style="font-family:var(--mono);font-size:10px;color:var(--mut)">ai-engine/chat.service.ts</span></h4>
+    <div class="llm-chain">
+      <div class="llm-node" style="border-color:var(--ai)"><div class="lname" style="color:var(--ai)">LLM_PRIMARY</div><div class="lsub">Groq/Z.AI/GLM-4.5</div><div style="font-size:9px;color:var(--warn);margin-top:4px">timeout 30s</div></div>
+      <div class="llm-arr">→</div>
+      <div class="llm-node" style="border-color:var(--ai)"><div class="lname" style="color:var(--ai)">LLM_FALLBACK</div><div class="lsub">on 429/timeout</div></div>
+      <div class="llm-arr">→</div>
+      <div class="llm-node" style="border-color:var(--ai)"><div class="lname" style="color:var(--ai)">LLM_FALLBACK ×N</div><div class="lsub">first success wins</div></div>
+    </div>
+  </div>
+
+  <div class="glass" style="padding:20px;margin-bottom:14px">
+    <h4 style="font-size:13px;margin-bottom:14px">🧩 Conversation Analyzer — <span style="font-family:var(--mono);font-size:10px;color:var(--mut)">conversation-analyzer.service.ts</span></h4>
+    <div class="llm-chain">
+      <div class="llm-node" style="border-color:var(--ai)"><div class="lname" style="color:var(--ai)">LLM_PRIMARY</div></div>
+      <div class="llm-arr">→</div>
+      <div class="llm-node" style="border-color:var(--ai)"><div class="lname" style="color:var(--ai)">LLM_FALLBACK</div></div>
+      <div class="llm-arr">→</div>
+      <div class="llm-node" style="border-color:var(--rag)"><div class="lname" style="color:var(--rag)">Gemini 2.0-flash</div><div class="lsub">if GEMINI_API_KEY</div></div>
+      <div class="llm-arr">→</div>
+      <div class="llm-node" style="border-color:var(--plat)"><div class="lname" style="color:var(--plat)">Keyword Fallback</div><div class="lsub">last resort</div></div>
+    </div>
+    <p style="font-size:10px;color:var(--mut);margin-top:10px;font-family:var(--mono)">per-provider timeouts: Groq 30s · Z.AI 90s · Kimi 180s · default 60s</p>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+    <div class="glass" style="padding:20px">
+      <h4 style="font-size:13px;margin-bottom:12px">🧠 Embedding Chain — <span style="font-family:var(--mono);font-size:10px;color:var(--mut)">embedding-generation.service.ts</span></h4>
+      <div class="llm-chain">
+        <div class="llm-node" style="border-color:var(--rag)"><div class="lname" style="color:var(--rag)">Ollama (local)</div><div class="lsub">nomic-embed-text :11435</div></div>
+        <div class="llm-arr">→</div>
+        <div class="llm-node" style="border-color:var(--rag)"><div class="lname" style="color:var(--rag)">Gemini</div><div class="lsub">embedding-001 · 768d</div></div>
+      </div>
+      <p style="font-size:10px;color:var(--mut);margin-top:8px">L2-normalized · 3 retries w/ exp backoff · Gemini daily cap 1,500</p>
+    </div>
+    <div class="glass" style="padding:20px">
+      <h4 style="font-size:13px;margin-bottom:12px">🛠️ Router Agent Tools — <span style="font-family:var(--mono);font-size:10px;color:var(--mut)">router-agent.service.ts</span></h4>
+      <p style="font-size:11px;color:var(--dim);margin-bottom:10px">Uses LLM_ROUTER (falls back to LLM_PRIMARY). Runs when segmentation finds 0 issues. Requires function-calling.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">
+        <span style="font-size:11px;padding:5px 10px;border-radius:8px;background:rgba(255,95,162,.12);color:var(--ai);border:1px solid rgba(255,95,162,.3)">answerFromKb</span>
+        <span style="font-size:11px;padding:5px 10px;border-radius:8px;background:rgba(91,141,239,.1);color:var(--auth);border:1px solid var(--line)">getTicketStatus</span>
+        <span style="font-size:11px;padding:5px 10px;border-radius:8px;background:rgba(248,113,113,.1);color:var(--crit);border:1px solid var(--line)">escalateToHuman</span>
+        <span style="font-size:11px;padding:5px 10px;border-radius:8px;background:rgba(134,147,173,.1);color:var(--plat);border:1px solid var(--line)">smalltalk</span>
+      </div>
+      <p style="font-size:10px;color:var(--mut);margin-top:8px;font-family:var(--mono)">max rounds 3 · timeout 60s</p>
+    </div>
+  </div>
+</div>
+
+<!-- ====================== DATA FLOW ====================== -->
+<div class="section" id="flow">
+  <div class="sec-head">
+    <div class="num">07 / DATA FLOW</div>
+    <h2>Real-Time Data Flow</h2>
+    <p>The exact code path a customer message travels — from webhook ingestion to AI response or escalation.</p>
+  </div>
+  <div class="glass" style="padding:20px">
+    <div class="pipe" id="flowPipe"></div>
+  </div>
+  <div class="glass" style="padding:16px 20px;margin-top:14px">
+    <h4 style="font-size:13px;margin-bottom:10px">🟥 Queue Topology</h4>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:12px">
+      <div style="padding:10px;background:rgba(34,199,184,.06);border-radius:8px;border:1px solid var(--line)">
+        <b style="color:var(--chatwoot)">message-buffer</b> → MessageBufferProcessor<br>
+        <span style="color:var(--dim)">Job: flush-conversation · Debounce 20s / 15 msgs</span>
+      </div>
+      <div style="padding:10px;background:rgba(255,95,162,.06);border-radius:8px;border:1px solid var(--line)">
+        <b style="color:var(--ai)">ai-response</b> → AiMessageProcessor<br>
+        <span style="color:var(--dim)">Job: process-message → OrchestratorService</span>
+      </div>
+    </div>
+    <p style="font-size:10px;color:var(--mut);margin-top:8px;font-family:var(--mono)">prefix chatbot-saas · 3 retries, exp backoff 2s · orchestrator timeout 120s · Bull Board at /admin/queues</p>
+  </div>
+</div>
+
+</div>
+
+<footer>
+  <div class="wrap">
+    <p>System Architecture Dashboard · generated from live codebase</p>
+    <p style="margin-top:4px">Self-contained · no external dependencies · scroll &amp; hover to explore</p>
+  </div>
+</footer>
+
+<script>
+/* DATA */
+const MODULES=[
+ {dom:'auth',cls:'d-auth',label:'Auth & Identity',mods:[
+   {n:'AuthModule',d:['Prisma','Passport','Jwt'],p:'JWT auth — login + 15m access / 7d refresh token issuance.'},
+   {n:'UsersModule',d:['Prisma','AuditLog'],p:'User CRUD, bcrypt hashing, RBAC (admin/agent/viewer), audit logging.'},
+   {n:'DepartmentsModule',d:['Prisma','AuditLog'],p:'Department hierarchy & team structure; KB/conversation access boundary.'},
+ ]},
+ {dom:'rag',cls:'d-rag',label:'RAG & Knowledge',mods:[
+   {n:'RagModule',d:['Config','Prisma'],p:'Embedding gen, vector + full-text search, hybrid RRF fusion, chunking.'},
+   {n:'KnowledgeBaseModule',d:['Rag','AuditLog'],p:'KB CRUD, chunk management, agent-answer learning loop (drafts).'},
+   {n:'ProblemsModule',d:['Rag'],p:'Problem store, vector dedup/match, occurrence + reopen tracking.'},
+ ]},
+ {dom:'ai',cls:'d-ai',label:'AI / Orchestrator',mods:[
+   {n:'AiEngineModule',d:['Config','Rag','Chatwoot'],p:'Conversation analyzer (issue extraction) + chat (LLM RAG reply).'},
+   {n:'OrchestratorModule',d:['AiEngine','Problems','Jira','Chatwoot'],p:'Tier-1: segment → match → ticket → aggregate reply → deliver.'},
+ ]},
+ {dom:'sla',cls:'d-sla',label:'SLA & Escalation',mods:[
+   {n:'SlaPoliciesModule',d:['Prisma','SlaRisk'],p:'Per-org FRT/RT targets per priority + business-hours config.'},
+   {n:'SlaRiskModule',d:['Schedule','Notifications'],p:'Breach risk calc, pause/resume, 10-min breach updater cron.'},
+   {n:'EscalationsModule',d:['Prisma','AuditLog'],p:'Manual + auto escalation rules (breach / pending-too-long).'},
+   {n:'AsmWorkloadModule',d:['Prisma'],p:'ASM workload balance & per-agent ticket/SLA breakdown.'},
+ ]},
+ {dom:'chatwoot',cls:'d-chatwoot',label:'Chatwoot / Zalo',mods:[
+   {n:'ChatwootModule',d:['Config','KnowledgeBase','Bull'],p:'Webhook ingest, contact/conv/msg sync, debounce buffer, Agent API.'},
+   {n:'ZaloModule',d:['Config','Schedule','Prisma'],p:'Zalo OA webhook → Chatwoot bridge (contact dedup, conv reuse).'},
+ ]},
+ {dom:'jira',cls:'d-jira',label:'Jira',mods:[
+   {n:'JiraModule',d:['Config','SlaRisk','AuditLog'],p:'Jira REST v3 client, ticket CRUD, webhook bidirectional sync.'},
+ ]},
+ {dom:'plat',cls:'d-plat',label:'Platform & Ops',mods:[
+   {n:'QueueModule',d:['AiEngine','Chatwoot','Orchestrator'],p:'Bull/Redis setup, ai-message processor → orchestrator.'},
+   {n:'SchedulerModule',d:['Jira','AiEngine','Chatwoot'],p:'Legacy ticket-scheduler + Chatwoot sync cron jobs.'},
+   {n:'MonitoringModule',d:['Bull'],p:'Queue metrics, alerts, processing health checks.'},
+   {n:'BullBoardModule',d:['Config','QueueConfig'],p:'Bull Board UI at /admin/queues (Basic auth).'},
+   {n:'HealthModule',d:['Prisma'],p:'Detailed DB / queue / Redis health endpoints.'},
+   {n:'CustomersModule',d:['Prisma','AuditLog'],p:'Customer CRUD, tiers (strategic/key/…), ASM links.'},
+   {n:'AnalyticsModule',d:['Prisma'],p:'Ticket / SLA / AI metrics + CSV/JSON export.'},
+   {n:'NotificationsModule',d:['Prisma'],p:'In-app alerts (sla_at_risk/breached) with 24h dedup.'},
+   {n:'AdminModule',d:['Chatwoot','Monitoring'],p:'Admin dashboard metrics aggregation.'},
+ ]},
+];
+
+const RAG=[
+ {c:'rag',n:1,h:'Query + System Detection',svc:'system-detection.service.ts',p:'Keyword-weighted detection of target system — STM/SWM/COS/Training. Explicit system param can bypass.',t:['high ≥4','medium ≥2','weight scoring']},
+ {c:'rag',n:2,h:'Embedding Generation',svc:'embedding-generation.service.ts',p:'Query embedded with RETRIEVAL_QUERY task. Ollama nomic-embed-text local, Gemini fallback. L2-normalized.',t:['nomic-embed','768-dim','L2 norm']},
+ {c:'rag',n:3,h:'Dual Search (parallel)',svc:'vector-search + full-text-search',p:'Vector: pgvector cosine on HNSW index. Full-text: Vietnamese tsvector with ts_rank_cd. Each returns topK×2.',t:['cosine <=>','tsvector(VN)','parallel']},
+ {c:'rag',n:4,h:'Fusion & Reranking (RRF)',svc:'hybrid-search.service.ts',p:'Reciprocal Rank Fusion: score = Σ 1/(k + rank) with k=60. Sorted, top-K kept.',t:['RRF k=60','hybrid score','top-K']},
+ {c:'rag',n:5,h:'Context Assembly',svc:'chat.service.ts',p:'Chunks with sim > 0.4 kept, formatted as [Tài liệu i]. Top-5 to LLM (top-10 gave no recall gain).',t:['sim > 0.4','TOPK=5']},
+ {c:'rag',n:6,h:'LLM Response + Judge Gate',svc:'chat.service.ts',p:'Bilingual prompt. First reply line must be RELEVANCE: yes|no — overrides cosine band. Optional CREATE_TICKET tag.',t:['RELEVANCE gate','bilingual','30s timeout']},
+ {c:'rag',n:7,h:'Confidence Response',svc:'ChatResponse',p:'Returns reply, confidence (high/medium/low/no_match), top-3 sources, shouldCreateTicket, performanceMs.',t:['confidence','sources','shouldCreateTicket']},
+];
+
+const SLA=[
+ {c:'sla',n:1,h:'Policy Configuration',svc:'sla-policies.service.ts',p:'Admin sets FRT/RT per priority, business hours, alert thresholds, states & channels.',t:['frt/rt ×4','businessHours','alertConfig']},
+ {c:'sla',n:2,h:'Tracking Starts',svc:'JiraTicket / SlaTracking',p:'Records timeRaised, assigns ASM, status=open. SLA fields init: slaRisk=null, isPaused=false.',t:['timeRaised','asmId','status=open']},
+ {c:'sla',n:3,h:'Risk Cron — every 10 min',svc:'sla-breach-updater.service.ts',p:'Scans open tickets (200/batch, cursor paging). Computes elapsed business minutes − pauses.',t:['EVERY_10_MIN','batch 200','policy cache 60s']},
+ {c:'sla',n:4,h:'State Resolution',svc:'resolveState()',p:'remaining < 0 ⇒ breached · remaining ≤ warn ⇒ at_risk · else on_track. Writes only on change.',t:['on_track','at_risk','breached']},
+ {c:'sla',n:5,h:'Notification Emit',svc:'notifications.service.ts',p:'On at_risk/breached: emitMany() with 24h dedup. Targets asmId or broadcasts org-wide.',t:['24h dedup','sla_at_risk','sla_breached']},
+ {c:'sla',n:6,h:'Auto-Escalation',svc:'auto-escalation.service.ts',p:'Rule 1: breached & not escalated ⇒ SLA_BREACH. Rule 2: pendingAt ≤ 72h ⇒ PENDING_TOO_LONG.',t:['SLA_BREACH','PENDING_TOO_LONG']},
+ {c:'sla',n:7,h:'Pause / Resume',svc:'sla-pause.service.ts',p:'Pause opens SlaPause row; resume adds business minutes to totalPausedMinutes. On resolve: tracking locks.',t:['business-minute','count247','resolved']},
+];
+
+const FLOW=[
+ {c:'chatwoot',n:1,h:'Webhook + Signature Guard',svc:'chatwoot-webhook.controller.ts',p:'POST /webhooks/chatwoot. ChatwootSignatureGuard validates HMAC-SHA256 of raw body, timing-safe compare.',t:['HMAC-SHA256','raw body','timingSafeEqual']},
+ {c:'chatwoot',n:2,h:'Normalize + Resolve Tenant',svc:'chatwoot-webhook.service.ts',p:'normalizeChatwootPayload() pulls inbox_id. extractOrganizationId() maps inbox→org (fail-closed via CLS).',t:['normalize','inbox→org','nestjs-cls']},
+ {c:'chatwoot',n:3,h:'Persist Data',svc:'contact · conversation · message',p:'Upsert ChatwootContact (dedup), ChatwootConversation, insert ChatwootMessage + attachments. Optional KB learning.',t:['upsert dedup','ChatwootMessage','KB_LEARNING']},
+ {c:'chatwoot',n:4,h:'AI Gate + Debounce',svc:'message-buffer.service.ts',p:'Inbox must be in AI_ENABLED_INBOXES. Append to Redis LIST via atomic Lua; schedule flush (debounce 20s).',t:['AI_ENABLED','Redis Lua','debounce 20s']},
+ {c:'ai',n:5,h:'Buffer Flush → Enqueue',svc:'message-buffer.processor.ts',p:'drainIfReady() checks quiet window / max cap. Drains Redis keys, enqueues ONE process-message job.',t:['flush-conv','batched IDs','ai-response']},
+ {c:'ai',n:6,h:'Orchestrator Process',svc:'orchestrator.service.ts',p:'Load context (last 15 msgs) + vision OCR. Segment issues → per issue: problem match → ticket → RAG reply.',t:['segment','problem-match','RAG reply']},
+ {c:'ai',n:7,h:'Deliver / Escalate',svc:'orchestrator.service.ts',p:'If AUTO_REPLY & min-confidence ≥ 0.70: sendMessage(). Else addLabel(needs-agent). Update metrics + trace.',t:['≥0.70 → send','else needs-agent','trace']},
+];
+
+const ENTITIES={
+ 'Tenant Root':{cls:'d-plat',color:'#8693ad',list:[
+   {n:'Organization',t:'organizations',f:['pk id','slug ◆uniq','subscriptionTier','jiraConfig']},
+ ]},
+ 'Auth & Identity':{cls:'d-auth',color:'#5b8def',list:[
+   {n:'User',t:'users',f:['pk id','fk orgId','fk deptId','email ◆uniq','role']},
+   {n:'Department',t:'departments',f:['pk id','fk orgId','name','canAccessSharedKb']},
+   {n:'RefreshToken',t:'refresh_tokens',f:['pk id(jti)','fk userId','expiresAt','revokedAt']},
+   {n:'AuditLog',t:'audit_logs',f:['pk id','fk orgId','action','entityType/Id']},
+ ]},
+ 'RAG & Knowledge':{cls:'d-rag',color:'#a06bff',list:[
+   {n:'KnowledgeBase',t:'knowledge_base',f:['pk id','fk orgId','fk deptId?','vec embedding']},
+   {n:'KnowledgeChunk',t:'knowledge_chunks',f:['pk id','fk kbId','chunkIndex','vec embedding ★']},
+   {n:'LearnedResponse',t:'learned_responses',f:['pk id','fk orgId','fk convId?','vec embedding']},
+   {n:'Problem',t:'problems',f:['pk id','fk orgId','fk customerId?','vec embedding']},
+ ]},
+ 'Conversations':{cls:'d-jira',color:'#2684ff',list:[
+   {n:'Conversation',t:'conversations',f:['pk id','fk orgId','fk deptId?','chatwootConvId?']},
+   {n:'Message',t:'messages',f:['pk id','fk convId','fk senderId?','aiConfidence']},
+ ]},
+ 'Chatwoot Channel':{cls:'d-chatwoot',color:'#22c7b8',list:[
+   {n:'ChatwootContact',t:'chatwoot_contacts',f:['pk id','fk orgId','fk customerId?','chatwootId']},
+   {n:'ChatwootConv',t:'chatwoot_conversations',f:['pk id','fk orgId','fk contactId','jiraIssueKey?']},
+   {n:'ChatwootMessage',t:'chatwoot_messages',f:['pk id','fk convId','senderType','kbSources[]']},
+   {n:'Attachment',t:'attachments',f:['pk id','fk msgId','fileType','fileUrl']},
+ ]},
+ 'Jira & Tickets':{cls:'d-jira',color:'#2684ff',list:[
+   {n:'JiraTicket ★HUB',t:'jira_tickets',f:['pk id','fk orgId','fk convId?','fk asmId?','slaRisk']},
+ ]},
+ 'SLA & Escalation':{cls:'d-sla',color:'#f5a524',list:[
+   {n:'SlaPolicy',t:'sla_policies',f:['pk id','fk orgId','frt/rt ×4','businessHours']},
+   {n:'SlaTracking',t:'sla_tracking',f:['pk id','fk convId ◆1:1','fk policyId','frt/rtStatus']},
+   {n:'SlaPause',t:'sla_pauses',f:['pk id','fk ticketId','pausedAt','resumedAt?']},
+   {n:'Escalation',t:'escalations',f:['pk id','fk orgId','fk ticketId','reason']},
+ ]},
+ 'Platform & Logs':{cls:'d-plat',color:'#8693ad',list:[
+   {n:'Customer',t:'customers',f:['pk id','fk orgId','fk asmId?','tier','isVip']},
+   {n:'Notification',t:'notifications',f:['pk id','fk orgId','fk userId?','type','readAt']},
+   {n:'AiRequestLog',t:'ai_request_log',f:['pk id','fk orgId','provider','latencyMs']},
+   {n:'KbQueryLog',t:'kb_query_log',f:['pk id','fk orgId','query','topScore']},
+   {n:'NotionSyncLog',t:'notion_sync_logs',f:['pk id','fk orgId','syncStatus','pagesSynced']},
+   {n:'SyncExecution',t:'sync_executions',f:['pk id','fk orgId','status','messagesSync']},
+ ]},
+};
+
+/* RENDER MODULES */
+const modGrid=document.getElementById('modGrid');
+MODULES.forEach(g=>{
+  g.mods.forEach((m,i)=>{
+    const card=document.createElement('div');
+    card.className='mod-card';card.dataset.dom=g.dom;
+    card.innerHTML=`<div class="mname">${m.n}</div><div class="mdesc">${m.p}</div><div class="mdeps">${m.d.map(x=>`<span>${x}</span>`).join('')}</div>`;
+    modGrid.appendChild(card);
+  });
+});
+document.querySelectorAll('.mfilter').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.mfilter').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    const f=btn.dataset.f;
+    document.querySelectorAll('.mod-card').forEach(c=>{
+      c.style.display=(f==='all'||c.dataset.dom===f)?'block':'none';
+    });
+  });
+});
+
+/* RENDER PIPELINES */
+function renderPipe(id,data){
+  const root=document.getElementById(id);
+  data.forEach((s,i)=>{
+    const stage=document.createElement('div');
+    stage.className='pipe-stage';
+    const isLast=i===data.length-1;
+    stage.innerHTML=`<div class="pipe-card" data-c="${s.c}"><div class="pipe-num">${s.n}</div><h4>${s.h}</h4><span class="svc">${s.svc}</span><p>${s.p}</p><div class="pipe-tags">${s.t.map(t=>`<span>${t}</span>`).join('')}</div></div>${isLast?'':'<div class="pipe-arrow">→</div>'}`;
+    root.appendChild(stage);
+  });
+}
+renderPipe('ragPipe',RAG);
+renderPipe('slaPipe',SLA);
+renderPipe('flowPipe',FLOW);
+
+/* RENDER DATABASE */
+const dbRoot=document.getElementById('dbRoot');
+Object.entries(ENTITIES).forEach(([group,info])=>{
+  const block=document.createElement('div');
+  block.className='db-group';
+  let cards=info.list.map(e=>`<div class="db-card"><div class="tn" style="color:${info.color}">${e.n}</div><div class="tt">${e.t}</div><div class="tf">${e.f.map(x=>`<span>${x}</span>`).join('')}</div></div>`).join('');
+  block.innerHTML=`<div class="db-group-title"><span class="orb" style="background:${info.color}"></span>${group} (${info.list.length})</div><div class="db-cards">${cards}</div>`;
+  dbRoot.appendChild(block);
+});
+
+/* SCROLL ANIMATIONS */
+const obs=new IntersectionObserver((entries)=>{
+  entries.forEach(e=>{if(e.isIntersecting)e.target.classList.add('visible')});
+},{threshold:0.1});
+document.querySelectorAll('.section').forEach(s=>obs.observe(s));
+
+/* NAV SMOOTH SCROLL */
+document.querySelectorAll('.nav a').forEach(a=>{
+  a.addEventListener('click',e=>{
+    e.preventDefault();
+    document.querySelector(a.getAttribute('href')).scrollIntoView({behavior:'smooth'});
+  });
+});
+</script>
+</body>
+</html>

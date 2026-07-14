@@ -1,0 +1,64 @@
+config:
+  target: "http://localhost:3000"
+  phases:
+    - duration: 60
+      arrivalRate: 10
+      name: "Warm up"
+    - duration: 120
+      arrivalRate: 20
+      name: "High load (1200 msg/min)"
+    - duration: 60
+      arrivalRate: 5
+      name: "Cool down"
+
+  processor: "./load-test-processor.js"
+
+  plugins:
+    expect: {}
+    metrics-by-endpoint:
+      stripQueryString: true
+
+scenarios:
+  - name: "Message Created Webhook"
+    weight: 80
+    flow:
+      - function: "beforeRequest"
+      - post:
+          url: "/api/v1/webhooks/chatwoot"
+          headers:
+            Content-Type: "application/json"
+            X-Chatwoot-Signature: "{{ signature }}"
+          json: "{{ payload }}"
+          expect:
+            - statusCode: 200
+            - contentType: json
+
+  - name: "Conversation Updated"
+    weight: 15
+    flow:
+      - post:
+          url: "/api/v1/webhooks/chatwoot"
+          headers:
+            Content-Type: "application/json"
+            X-Chatwoot-Signature: "{{ generateSignature(conversationPayload) }}"
+          json:
+            event: "conversation_updated"
+            id: "{{ $randomNumber(1000, 999999) }}"
+            conversation: "{{ conversationPayload }}"
+          expect:
+            - statusCode: 200
+
+  - name: "Contact Updated"
+    weight: 5
+    flow:
+      - post:
+          url: "/api/v1/webhooks/chatwoot"
+          headers:
+            Content-Type: "application/json"
+            X-Chatwoot-Signature: "{{ generateSignature(contactPayload) }}"
+          json:
+            event: "contact_updated"
+            id: "{{ $randomNumber(1000, 999999) }}"
+            contact: "{{ contactPayload }}"
+          expect:
+            - statusCode: 200

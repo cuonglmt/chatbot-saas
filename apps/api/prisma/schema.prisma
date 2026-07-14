@@ -1,0 +1,1251 @@
+// Prisma schema for Multi-tenant AI Chatbot SaaS
+// Vietnamese-optimized with pgvector support
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions", "fullTextSearch"]
+  binaryTargets   = ["native", "darwin", "darwin-arm64", "linux-musl"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [uuidOssp(map: "uuid-ossp"), pgvector(map: "vector", schema: "public")]
+}
+
+// ============================================
+// TENANT MANAGEMENT
+// ============================================
+
+model Organization {
+  id            String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  name          String
+  slug          String   @unique
+  groupPattern  String?  @map("group_pattern") // "[Công ty A]"
+
+  // Settings
+  settings         Json     @default("{}")
+  subscriptionTier String   @default("basic") @map("subscription_tier")
+  jiraConfig       Json?    @map("jira_config") // Jira trigger configuration
+
+  // Metadata
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  isActive  Boolean  @default(true) @map("is_active")
+
+  // Relations
+  departments            Department[]
+  users                  User[]
+  auditLogs              AuditLog[]
+  knowledgeBase          KnowledgeBase[]
+  conversations          Conversation[]
+  learnedResponses       LearnedResponse[]
+  slaPolicies            SlaPolicy[]
+  notionSyncLogs         NotionSyncLog[]
+  chatwootContacts       ChatwootContact[]
+  chatwootConversations  ChatwootConversation[]
+  jiraTickets            JiraTicket[]
+  customers              Customer[]
+  escalations            Escalation[]
+  problems               Problem[]
+  notifications          Notification[]
+  zaloGroupMessages      ZaloGroupMessage[]
+  knowledgeGaps          KnowledgeGap[]
+  groupRoutings          GroupRouting[]
+  orchestratorTraces     OrchestratorTraceRecord[]
+  aiDraftReviews         AiDraftReview[]
+
+  @@map("organizations")
+}
+
+model Department {
+  id             String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  name           String
+  slug           String
+
+  // Settings (for migration data: zalo_group_id, region, function, etc.)
+  settings          Json     @default("{}")
+
+  canAccessSharedKb Boolean @default(true) @map("can_access_shared_kb")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  users        User[]
+  knowledgeBase KnowledgeBase[]
+  conversations Conversation[]
+
+  @@unique([organizationId, slug])
+  @@index([organizationId])
+  @@map("departments")
+}
+
+model User {
+  id             String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  departmentId   String?  @map("department_id") @db.Uuid
+
+  email          String   @unique
+  password       String?  // Hashed password for authentication
+  fullName       String?  @map("full_name")
+  role           String   // 'admin', 'agent', 'viewer'
+
+  // Settings (for migration data: jira_user_id, etc.)
+  settings        Json     @default("{}")
+
+  // Chatwoot integration
+  chatwootAgentId String? @map("chatwoot_agent_id")
+
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  lastActive DateTime? @map("last_active") @db.Timestamptz
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  department   Department?  @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
+  messages              Message[]
+  learnedResponses      LearnedResponse[]
+  jiraTickets           JiraTicket[]
+  managedCustomers      Customer[]    @relation("CustomerAsm")
+  assignedTickets       JiraTicket[]  @relation("TicketAsm")
+  escalationsRaised     Escalation[]  @relation("EscalatedByUser")
+  escalationsResolved   Escalation[]  @relation("ResolvedByUser")
+  refreshTokens         RefreshToken[]
+  groupRoutingsAsm      GroupRouting[] @relation("GroupRoutingAsm")
+
+  @@index([organizationId])
+  @@index([departmentId])
+  @@map("users")
+}
+
+/// Persisted refresh-token registry for rotation + revocation + reuse-detection.
+/// `id` is the JWT `jti`; rows are revoked (revokedAt set) on rotation / logout / password change.
+model RefreshToken {
+  id        String    @id @db.Uuid // = JWT jti (set by the app)
+  userId    String    @map("user_id") @db.Uuid
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+// ============================================
+// CUSTOMER MANAGEMENT
+// ============================================
+
+model Customer {
+  id             String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  asmId          String?  @map("asm_id") @db.Uuid
+
+  // Identity
+  name           String
+  code           String?
+  email          String?
+  phone          String?
+
+  // Tier (drives SLA targets)
+  tier           String   @default("medium") // strategic, key, medium, small
+  isVip          Boolean  @default(false) @map("is_vip")
+
+  // Settings / notes
+  notes          String?  @db.Text
+  metadata       Json     @default("{}")
+
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  isActive       Boolean  @default(true) @map("is_active")
+
+  // Relations
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  asm            User?             @relation("CustomerAsm", fields: [asmId], references: [id], onDelete: SetNull)
+  contacts       ChatwootContact[]
+  jiraTickets    JiraTicket[]
+  knowledgeBases KnowledgeBase[]
+  problems       Problem[]
+
+  @@unique([organizationId, code], name: "unique_org_customer_code")
+  @@index([organizationId])
+  @@index([asmId])
+  @@index([tier])
+  @@index([isVip])
+  @@map("customers")
+}
+
+// ============================================
+// AUDIT LOGS
+// ============================================
+
+model AuditLog {
+  id             String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+
+  action     String // 'USER_CREATED', 'USER_UPDATED', 'USER_DELETED', 'ROLE_CHANGED', 'PASSWORD_CHANGED'
+  entityType String @map("entity_type") // 'user', 'department', etc.
+  entityId   String @map("entity_id") @db.Uuid
+
+  changes   Json? // JSON object with before/after values
+  ipAddress String? @map("ip_address")
+  userAgent String? @map("user_agent")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([userId])
+  @@index([entityType, entityId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// ============================================
+// KNOWLEDGE BASE
+// ============================================
+
+model KnowledgeBase {
+  id             String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  departmentId   String?  @map("department_id") @db.Uuid
+
+  // Content
+  title       String
+  content     String   @db.Text
+  contentType String   @map("content_type") // 'text', 'file', 'url'
+  language    String   @default("vi") // 'vi', 'en'
+
+  // Deprecated fields (will remove after data migration)
+  contentChunks String[] @map("content_chunks")
+  embedding     Unsupported("vector(1024)")?
+
+  // Source tracking
+  sourceType       String   @map("source_type") // 'notion', 'learned', 'manual', 'upload'
+  sourceUrl        String?  @map("source_url")
+  sourceFilePath   String?  @map("source_file_path")
+  notionPageId     String?  @map("notion_page_id")
+  notionDatabaseId String?  @map("notion_database_id")
+
+  // Processing status
+  processingStatus String  @default("draft") @map("processing_status") // 'draft', 'processing', 'indexed', 'failed'
+  errorMessage     String? @map("error_message")
+
+  // Categorization
+  category String?
+  tags     String[]
+
+  // Access control
+  visibility   String   @default("organization") // 'organization', 'department', 'private'
+  allowedRoles String[] @default([]) @map("allowed_roles")
+
+  // Metadata
+  notionUpdatedAt DateTime? @map("notion_updated_at") @db.Timestamptz
+  syncedAt        DateTime? @map("synced_at") @db.Timestamptz
+  createdBy       String?   @map("created_by") @db.Uuid
+  metadata        Json      @default("{}")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  isActive  Boolean  @default(true) @map("is_active")
+
+  // Customer-specific KB
+  customerId   String?   @map("customer_id") @db.Uuid
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  department   Department?       @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  customer     Customer?         @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  chunks       KnowledgeChunk[]
+
+  @@index([organizationId])
+  @@index([departmentId])
+  @@index([customerId])
+  @@index([category])
+  @@index([tags], type: Gin)
+  @@index([sourceType])
+  @@index([processingStatus])
+  @@index([contentType])
+  @@map("knowledge_base")
+}
+
+model KnowledgeChunk {
+  id              String @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  knowledgeBaseId String @map("knowledge_base_id") @db.Uuid
+  organizationId  String @map("organization_id") @db.Uuid
+
+  // Chunk content
+  content    String @db.Text
+  chunkIndex Int    @map("chunk_index")
+
+  // Chunking metadata
+  startOffset Int  @map("start_offset")
+  endOffset   Int  @map("end_offset")
+  tokenCount  Int? @map("token_count")
+
+  // Vector embedding (1024 dimensions for bge-m3)
+  embedding Unsupported("vector(1024)")?
+
+  // Metadata
+  metadata Json @default("{}")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  knowledgeBase KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+
+  @@index([knowledgeBaseId])
+  @@index([organizationId])
+  @@index([chunkIndex])
+  @@map("knowledge_chunks")
+}
+
+// ============================================
+// RELEARNING (durable Zalo group answers + RAG-miss ledger)
+// ============================================
+
+// Durable copy of EVERY Zalo group message (customer AND ASM/OA replies). The
+// `oa_send_group_*` (ASM answer) stream is otherwise only kept in a 15-min Redis
+// buffer (ZaloGroupContextService) and never persisted → the source of truth for
+// relearning was being dropped. This table is the persistent knowledge source.
+model ZaloGroupMessage {
+  id             String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+
+  zaloGroupId  String  @map("zalo_group_id")
+  senderZaloId String  @map("sender_zalo_id")
+  isOa         Boolean @map("is_oa") // true = OA/ASM reply, false = customer/other member
+  senderName   String? @map("sender_name")
+  text         String  @db.Text
+  imgUrl       String? @map("img_url")
+  system       String? // STM/SWM/COS resolved from the OA config, when known
+
+  eventTs   DateTime @map("event_ts") @db.Timestamptz // Zalo event time (for Q↔A pairing by time)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, zaloGroupId, eventTs])
+  @@index([isOa])
+  @@map("zalo_group_messages")
+}
+
+// One row per RAG miss (orchestrator escalated → `needs-agent`). It snapshots the
+// group id + reporter at detection time (Redis mapping is 15-min TTL) so a later
+// scheduler can find the ASM's answer in zalo_group_messages and pair it into a KB
+// draft. Also the seed of the broader knowledge-gap ledger.
+model KnowledgeGap {
+  id             String @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+
+  chatwootConversationId Int?    @map("chatwoot_conversation_id")
+  zaloGroupId            String? @map("zalo_group_id")
+  reporterZaloId         String? @map("reporter_zalo_id")
+
+  question String  @db.Text
+  system   String?
+
+  detectedBy String  @map("detected_by") // 'orchestrator' | 'llm_judge' | 'low_similarity'
+  topScore   Float?  @map("top_score")
+  status     String  @default("open") // 'open' | 'resolved' | 'dismissed' | 'no_answer'
+  resolvedKbId String? @map("resolved_kb_id") @db.Uuid
+  occurrences  Int     @default(1)
+
+  detectedAt DateTime @default(now()) @map("detected_at") @db.Timestamptz
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, status])
+  @@index([zaloGroupId, detectedAt])
+  @@map("knowledge_gaps")
+}
+
+// One row per orchestrator run — the durable copy of the in-memory monitor trace
+// (OrchestratorTraceService keeps a 200-entry live ring buffer; this table is what
+// survives restarts and feeds daily replied/escalated/llm_failure stats and the
+// AI-draft shadow-eval review queue).
+model OrchestratorTraceRecord {
+  id             String @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+
+  ts   DateTime @db.Timestamptz // run completion time
+  mode String // 'live' | 'flow-test'
+
+  conversationDbId       String? @map("conversation_db_id") @db.Uuid
+  chatwootConversationId Int?    @map("chatwoot_conversation_id")
+  inboxId                Int?    @map("inbox_id")
+  customerName           String  @map("customer_name")
+
+  deliveryAction String?  @map("delivery_action") // 'replied' | 'escalated'
+  deliveryReason String?  @map("delivery_reason") // 'llm_failure' | 'human_requested' | 'low_confidence'
+  autoReply      Boolean? @map("auto_reply")
+  confidence     Float?
+
+  inputMessages   Json   @map("input_messages")
+  segmentation    Json
+  steps           Json
+  aggregatedReply String @map("aggregated_reply") @db.Text
+
+  durationMs Int     @map("duration_ms")
+  error      String?
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, ts])
+  @@index([ts])
+  @@index([organizationId, deliveryAction, ts])
+  @@map("orchestrator_traces")
+}
+
+// Shadow-eval of AI drafts: an agent grades each orchestrator run's draft reply
+// (đúng / sửa nhẹ / sai). The weekly "% đúng at high confidence" from this table
+// is the evidence for daring to turn on AI_AUTO_REPLY_INBOXES per inbox.
+// Kept separate from orchestrator_traces: traces are an immutable pipeline log,
+// reviews are mutable human input (re-grade = upsert by traceId).
+model AiDraftReview {
+  id             String @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  traceId        String @unique @map("trace_id") @db.Uuid
+
+  // Snapshots from the trace so stats never join/parse trace JSON.
+  chatwootConversationId Int?    @map("chatwoot_conversation_id")
+  inboxId                Int?    @map("inbox_id")
+  confidence             Float
+  deliveryAction         String  @map("delivery_action") // 'replied' | 'escalated'
+
+  grade      String // 'dung' | 'sua_nhe' | 'sai'
+  note       String? @db.Text
+  reviewedBy String? @map("reviewed_by") @db.Uuid
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, createdAt])
+  @@map("ai_draft_reviews")
+}
+
+// ============================================
+// CONVERSATIONS & MESSAGES
+// ============================================
+
+model Conversation {
+  id             String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  departmentId   String?  @map("department_id") @db.Uuid
+
+  // Customer info
+  customerPhone String? @map("customer_phone")
+  customerName  String? @map("customer_name")
+  customerId    String? @map("customer_id")
+
+  // Chatwoot integration
+  chatwootConversationId String? @unique @map("chatwoot_conversation_id")
+  chatwootInboxId        String? @map("chatwoot_inbox_id")
+
+  // Status
+  status     String  @default("active") // active, waiting, resolved, escalated
+  assignedTo String? @map("assigned_to") @db.Uuid
+
+  // AI metrics
+  aiHandledCount    Int @default(0) @map("ai_handled_count")
+  humanHandledCount Int @default(0) @map("human_handled_count")
+
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  lastMessageAt  DateTime? @map("last_message_at") @db.Timestamptz
+  resolvedAt     DateTime? @map("resolved_at") @db.Timestamptz
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  department   Department?  @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
+  messages         Message[]
+  slaTracking      SlaTracking?
+  learnedResponses LearnedResponse[]
+  jiraTickets      JiraTicket[]
+
+  @@index([organizationId])
+  @@index([chatwootConversationId])
+  @@index([status])
+  @@map("conversations")
+}
+
+model Message {
+  id             String @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  conversationId String @map("conversation_id") @db.Uuid
+
+  content     String
+  messageType String @map("message_type") // 'incoming', 'outgoing', 'private_note'
+  senderType  String @map("sender_type")  // 'customer', 'agent', 'bot'
+  senderId    String? @map("sender_id") @db.Uuid
+
+  // AI context
+  aiGenerated Boolean  @default(false) @map("ai_generated")
+  aiConfidence Float?  @map("ai_confidence")
+  kbSources   String[] @map("kb_sources") @db.Uuid
+
+  chatwootMessageId String? @map("chatwoot_message_id")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User?        @relation(fields: [senderId], references: [id])
+
+  @@index([conversationId])
+  @@index([createdAt(sort: Desc)])
+  @@index([senderType])
+  @@map("messages")
+}
+
+// ============================================
+// LEARNED RESPONSES
+// ============================================
+
+model LearnedResponse {
+  id             String @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  departmentId   String? @map("department_id") @db.Uuid
+
+  // Q&A Pair
+  question         String
+  answer           String
+  originalQuestion String? @map("original_question")
+  originalAnswer   String? @map("original_answer")
+
+  // Vector
+  embedding Unsupported("vector(1024)")?
+
+  // Context
+  conversationId     String? @map("conversation_id") @db.Uuid
+  customerMessageId  String? @map("customer_message_id") @db.Uuid
+  agentMessageId     String? @map("agent_message_id") @db.Uuid
+  agentId            String? @map("agent_id") @db.Uuid
+
+  // AI metrics
+  aiResponse   String? @map("ai_response")
+  aiConfidence Float?  @map("ai_confidence")
+
+  // Review workflow
+  status     String    @default("pending") // pending, approved, rejected, edited
+  reviewedBy String?   @map("reviewed_by") @db.Uuid
+  reviewedAt DateTime? @map("reviewed_at") @db.Timestamptz
+
+  // KB integration
+  addedToKb Boolean @default(false) @map("added_to_kb")
+  kbEntryId String? @map("kb_entry_id") @db.Uuid
+
+  // Quality score
+  qualityScore Int? @map("quality_score") // 0-100
+
+  metadata  Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  conversation Conversation? @relation(fields: [conversationId], references: [id])
+  agent        User?         @relation(fields: [agentId], references: [id])
+
+  @@index([organizationId])
+  @@index([status])
+  @@map("learned_responses")
+}
+
+// ============================================
+// SLA TRACKING
+// ============================================
+
+model SlaPolicy {
+  id             String @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+
+  name      String
+  isDefault Boolean @default(false) @map("is_default")
+
+  // FRT targets (minutes)
+  frtCritical Int @default(5) @map("frt_critical")
+  frtHigh     Int @default(15) @map("frt_high")
+  frtMedium   Int @default(60) @map("frt_medium")
+  frtLow      Int @default(240) @map("frt_low")
+
+  // RT targets (minutes)
+  rtCritical Int @default(120) @map("rt_critical")
+  rtHigh     Int @default(240) @map("rt_high")
+  rtMedium   Int @default(1440) @map("rt_medium")
+  rtLow      Int @default(2880) @map("rt_low")
+
+  agentResponseTime Int @default(10) @map("agent_response_time")
+
+  // How the SLA clock accrues elapsed time:
+  //   'business' — legacy: only minutes inside businessHours count (count247 opts priorities out)
+  //   'calendar' — contract semantics (2026-07-10): wall-clock 24/7; businessHours is only used
+  //                to classify raise time (in/after hours → target set) and to compute
+  //                "next business day" FRT deadlines.
+  clockMode String @default("business") @map("clock_mode")
+
+  // Per-priority targets applied when the ticket is RAISED OUTSIDE business hours.
+  // Shape: { critical|high|medium|low: { frt: number | 'next_business_day', rt: number } }
+  // null / missing bucket → the in-hours frt*/rt* columns apply (see after-hours.util.ts).
+  afterHoursTargets Json? @map("after_hours_targets")
+
+  // Business hours
+  businessHours Json @default("{}") @map("business_hours")
+
+  // Escalation
+  autoEscalateBeforeBreach Boolean @default(true) @map("auto_escalate_before_breach")
+  escalateBufferMinutes    Int     @default(30) @map("escalate_buffer_minutes")
+
+  // Customizable alert thresholds + state labels/colors + channels (see parseAlertConfig).
+  // Shape: { thresholds: { critical|high|medium|low: { mode: 'percent'|'minutes', warnAt: number } },
+  //          states: { on_track|at_risk|breached: { label, color } },
+  //          notifyOn: string[], channels: { inApp, email, slack }, count247: string[] }
+  alertConfig   Json    @default("{}") @map("alert_config")
+  alertsEnabled Boolean @default(true) @map("alerts_enabled")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  slaTracking  SlaTracking[]
+
+  @@index([organizationId])
+  @@map("sla_policies")
+}
+
+// ============================================
+// IN-APP NOTIFICATIONS
+// ============================================
+
+model Notification {
+  id             String  @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  organizationId String  @map("organization_id") @db.Uuid
+  userId         String? @map("user_id") @db.Uuid // null = broadcast to whole org
+
+  type     String // 'sla_at_risk' | 'sla_breached' | 'escalation'
+  severity String @default("warning") // 'info' | 'warning' | 'critical'
+  title    String
+  body     String?
+
+  // Source entity for click-through (e.g. open the ticket)
+  entityType String? @map("entity_type") // 'ticket'
+  entityId   String? @map("entity_id") @db.Uuid
+  metadata   Json    @default("{}")
+
+  readAt    DateTime? @map("read_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, userId, readAt])
+  @@index([entityType, entityId])
+  @@index([createdAt(sort: Desc)])
+  @@map("notifications")
+}
+
+model SlaTracking {
+  id             String @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  conversationId String @unique @map("conversation_id") @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+  slaPolicyId    String @map("sla_policy_id") @db.Uuid
+
+  priority String @default("medium") // critical, high, medium, low
+
+  // Timestamps
+  createdAt            DateTime  @map("created_at") @db.Timestamptz
+  firstResponseAt      DateTime? @map("first_response_at") @db.Timestamptz
+  assignedAt           DateTime? @map("assigned_at") @db.Timestamptz
+  agentFirstResponseAt DateTime? @map("agent_first_response_at") @db.Timestamptz
+  resolvedAt           DateTime? @map("resolved_at") @db.Timestamptz
+  closedAt             DateTime? @map("closed_at") @db.Timestamptz
+  reopenedAt           DateTime? @map("reopened_at") @db.Timestamptz
+
+  // Calculated durations (seconds)
+  frtDuration            Int? @map("frt_duration")
+  rtDuration             Int? @map("rt_duration")
+  agentResponseDuration  Int? @map("agent_response_duration")
+  timeToAssignment       Int? @map("time_to_assignment")
+
+  // Wait times
+  totalCustomerWaitTime Int? @map("total_customer_wait_time")
+  avgCustomerWaitTime   Int? @map("avg_customer_wait_time")
+
+  // Handle time
+  totalHandleTime Int? @map("total_handle_time")
+  totalIdleTime   Int? @map("total_idle_time")
+
+  // SLA status
+  frtStatus String? @map("frt_status") // 'met', 'breached', 'pending'
+  rtStatus  String? @map("rt_status")
+
+  frtTarget Int? @map("frt_target")
+  rtTarget  Int? @map("rt_target")
+
+  frtBreachTime DateTime? @map("frt_breach_time") @db.Timestamptz
+  rtBreachTime  DateTime? @map("rt_breach_time") @db.Timestamptz
+
+  // Escalation
+  escalated       Boolean   @default(false)
+  escalatedAt     DateTime? @map("escalated_at") @db.Timestamptz
+  escalationReason String?  @map("escalation_reason")
+
+  // Quality
+  reopenCount  Int     @default(0) @map("reopen_count")
+  csatScore    Int?    @map("csat_score")
+  csatFeedback String? @map("csat_feedback")
+
+  // AI metrics
+  aiAttempted     Boolean @default(false) @map("ai_attempted")
+  aiResolved      Boolean @default(false) @map("ai_resolved")
+  aiConfidenceAvg Float?  @map("ai_confidence_avg")
+
+  metadata  Json     @default("{}")
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  slaPolicy    SlaPolicy    @relation(fields: [slaPolicyId], references: [id])
+
+  @@index([organizationId])
+  @@index([priority])
+  @@index([frtStatus])
+  @@index([rtStatus])
+  @@index([createdAt(sort: Desc)])
+  @@map("sla_tracking")
+}
+
+// ============================================
+// NOTION SYNC
+// ============================================
+
+model NotionSyncLog {
+  id             String @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  organizationId String @map("organization_id") @db.Uuid
+
+  notionDatabaseId String @map("notion_database_id")
+  notionPageId     String? @map("notion_page_id")
+
+  syncType   String @map("sync_type")   // 'full', 'incremental', 'page'
+  syncStatus String @map("sync_status") // 'success', 'failed', 'partial'
+
+  pagesSynced  Int @default(0) @map("pages_synced")
+  pagesUpdated Int @default(0) @map("pages_updated")
+  pagesFailed  Int @default(0) @map("pages_failed")
+
+  errorMessage String? @map("error_message")
+
+  startedAt   DateTime  @default(now()) @map("started_at") @db.Timestamptz
+  completedAt DateTime? @map("completed_at") @db.Timestamptz
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([syncStatus])
+  @@map("notion_sync_logs")
+}
+
+// ============================================
+// CHATWOOT INTEGRATION
+// ============================================
+
+model ChatwootContact {
+  id             String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+
+  // Chatwoot identifiers
+  chatwootContactId String  @map("chatwoot_contact_id")
+  chatwootInboxId   String  @map("chatwoot_inbox_id")
+  chatwootSourceId  String? @map("chatwoot_source_id")
+  pubsubToken       String? @map("pubsub_token")
+
+  // Customer info
+  externalId   String? @map("external_id") // Zalo sender_id
+  name         String?
+  email        String?
+  phoneNumber  String? @map("phone_number")
+  avatarUrl    String? @map("avatar_url")
+
+  // Custom attributes
+  customAttributes Json @default("{}") @map("custom_attributes")
+
+  // Metadata
+  metadata  Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  // Customer link
+  customerId    String?  @map("customer_id") @db.Uuid
+
+  organization  Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer      Customer?              @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  conversations ChatwootConversation[]
+
+  @@unique([chatwootContactId, chatwootInboxId])
+  @@unique([organizationId, externalId])
+  @@index([organizationId])
+  @@index([chatwootContactId])
+  @@index([externalId])
+  @@index([customerId])
+  @@map("chatwoot_contacts")
+}
+
+model ChatwootConversation {
+  id                     String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  organizationId         String   @map("organization_id") @db.Uuid
+  contactId              String   @map("contact_id") @db.Uuid
+
+  // Chatwoot identifiers
+  chatwootConversationId String @unique @map("chatwoot_conversation_id")
+  chatwootInboxId        String @map("chatwoot_inbox_id")
+  chatwootAccountId      String @map("chatwoot_account_id")
+
+  // Status
+  status     String  @default("open") // open, resolved, pending, snoozed
+  assigneeId String? @map("assignee_id")
+  teamId     String? @map("team_id")
+  priority   String? // critical, high, medium, low, none
+
+  // Tracking
+  firstMessageAt DateTime? @map("first_message_at") @db.Timestamptz
+  lastMessageAt  DateTime? @map("last_message_at") @db.Timestamptz
+  resolvedAt     DateTime? @map("resolved_at") @db.Timestamptz
+  snoozedUntil   DateTime? @map("snoozed_until") @db.Timestamptz
+
+  // AI metrics
+  aiHandledCount     Int    @default(0) @map("ai_handled_count")
+  aiConfidenceAvg    Float? @map("ai_confidence_avg")
+  humanTakeoverCount Int    @default(0) @map("human_takeover_count")
+
+  // Ticket processing
+  ticketCreated Boolean   @default(false) @map("ticket_created")
+  ticketCreatedAt DateTime? @map("ticket_created_at") @db.Timestamptz
+  jiraIssueKey  String?   @map("jira_issue_key")
+
+  // Metadata
+  customAttributes Json     @default("{}") @map("custom_attributes")
+  metadata         Json     @default("{}")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  contact      ChatwootContact   @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  messages     ChatwootMessage[]
+  emailIntake  EmailIntake?
+
+  @@index([organizationId])
+  @@index([contactId])
+  @@index([chatwootConversationId])
+  @@index([status])
+  @@index([lastMessageAt(sort: Desc)])
+  @@index([ticketCreated])
+  @@map("chatwoot_conversations")
+}
+
+/// State of the email "missing-info" clarification loop for an email-channel conversation.
+/// 1-1 with ChatwootConversation. The orchestrator opens a row when a customer email lacks
+/// required fields (asks once, rounds=1), and closes it (completed/escalated) on the reply.
+model EmailIntake {
+  id             String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  conversationId String    @unique @map("conversation_id") @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  status         String    @default("awaiting_info") // awaiting_info | completed | escalated
+  rounds         Int       @default(0) // number of clarification emails already sent (MAX from EMAIL_INTAKE_MAX_ROUNDS)
+  missingFields  Json      @default("[]") @map("missing_fields") // string[] of missing field keys
+  issueDraft     Json      @map("issue_draft") // IssueData[] snapshot from the first email
+  sourceContext  String?   @map("source_context") @db.Text // evidence block from the first email (kept for the ticket)
+  collected      Json? // collected field values (debug/audit)
+  askedAt        DateTime? @map("asked_at") @db.Timestamptz
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  conversation ChatwootConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@map("email_intakes")
+}
+
+// When RAG can't confidently answer a detected issue, the bot asks the customer
+// "tạo ticket không?" instead of auto-creating one. This holds the pending ask
+// per conversation so the next customer message (Có/Không) can be resolved into
+// ticket creation or a polite close. Mirrors EmailIntake's ask-then-resume shape.
+model TicketConfirmation {
+  id             String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  conversationId String    @map("conversation_id") @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  status         String    @default("awaiting") // awaiting | confirmed | declined | expired
+  issues         Json // IssueData[] snapshot to create tickets from on "Có"
+  sourceContext  String?   @map("source_context") @db.Text
+  askedAt        DateTime  @default(now()) @map("asked_at") @db.Timestamptz
+  remindedAt     DateTime? @map("reminded_at") @db.Timestamptz // set when the 1 follow-up nudge was sent
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([conversationId, status])
+  @@map("ticket_confirmations")
+}
+
+model ChatwootMessage {
+  id             String @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  conversationId String @map("conversation_id") @db.Uuid
+
+  // Chatwoot identifiers
+  chatwootMessageId String @unique @map("chatwoot_message_id")
+
+  // Message content
+  content     String
+  messageType String  @map("message_type") // incoming, outgoing, activity, template
+  contentType String? @map("content_type") // text, input_select, cards, form, article
+  private     Boolean @default(false)
+
+  // Sender info
+  senderType String  @map("sender_type") // contact, agent, bot, system
+  senderId   String? @map("sender_id")
+  senderName String? @map("sender_name")
+
+  // AI context
+  aiGenerated  Boolean  @default(false) @map("ai_generated")
+  aiConfidence Float?   @map("ai_confidence")
+  aiModel      String?  @map("ai_model")
+  kbSources    String[] @map("kb_sources") @db.Uuid
+
+  // Metadata
+  metadata          Json     @default("{}")
+  externalSourceIds Json     @default("{}") @map("external_source_ids")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  conversation ChatwootConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  attachments  Attachment[]
+
+  @@index([conversationId])
+  @@index([chatwootMessageId])
+  @@index([createdAt(sort: Desc)])
+  @@index([senderType])
+  @@map("chatwoot_messages")
+}
+
+model Attachment {
+  id        String @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  messageId String @map("message_id") @db.Uuid
+
+  // File info
+  fileName String @map("file_name")
+  fileType String @map("file_type") // image, video, audio, file
+  mimeType String @map("mime_type")
+  fileSize Int    @map("file_size") // bytes
+
+  // Storage (MVP: URL only, later: BYTEA or S3)
+  fileUrl      String  @map("file_url")
+  thumbnailUrl String? @map("thumbnail_url")
+
+  // Optional: Store file data in DB
+  fileData Bytes? @map("file_data")
+
+  // Metadata
+  metadata  Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  message ChatwootMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+  @@index([fileType])
+  @@map("attachments")
+}
+
+model SyncExecution {
+  id             String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+
+  // Sync tracking
+  status             String   // 'running', 'completed', 'failed'
+  startedAt          DateTime @map("started_at") @db.Timestamptz
+  completedAt        DateTime? @map("completed_at") @db.Timestamptz
+  durationMs         Int?     @map("duration_ms")
+
+  // Sync results
+  conversationsSync  Int      @default(0) @map("conversations_sync")
+  messagesSync       Int      @default(0) @map("messages_sync")
+  errors             String[] @default([])
+
+  // Metadata
+  metadata  Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([organizationId])
+  @@index([status])
+  @@index([startedAt(sort: Desc)])
+  @@map("sync_executions")
+}
+
+// ============================================
+// ESCALATION TRACKING
+// ============================================
+
+model Escalation {
+  id             String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  ticketId       String   @map("ticket_id") @db.Uuid
+
+  // Who / when / why
+  escalatedBy    String?  @map("escalated_by") @db.Uuid
+  escalatedAt    DateTime @default(now()) @map("escalated_at") @db.Timestamptz
+  reason         String   // sla_breach, pending_too_long, manual, ai_low_confidence
+  reasonDetail   String?  @map("reason_detail") @db.Text
+
+  // State
+  fromStatus     String   @map("from_status")
+  toStatus       String   @default("escalated") @map("to_status")
+  resolvedAt     DateTime? @map("resolved_at") @db.Timestamptz
+  resolvedBy     String?  @map("resolved_by") @db.Uuid
+
+  // Metadata
+  metadata       Json     @default("{}")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  // Relations
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  ticket          JiraTicket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  escalatedByUser User?        @relation("EscalatedByUser", fields: [escalatedBy], references: [id])
+  resolvedByUser  User?        @relation("ResolvedByUser", fields: [resolvedBy], references: [id])
+
+  @@index([organizationId])
+  @@index([ticketId])
+  @@index([escalatedAt(sort: Desc)])
+  @@index([reason])
+  @@map("escalations")
+}
+
+// ============================================
+// AI & KB ANALYTICS LOGS
+// ============================================
+
+model AiRequestLog {
+  id             String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  conversationId String?  @map("conversation_id") @db.Uuid
+  provider       String
+  model          String
+  latencyMs      Int      @map("latency_ms")
+  success        Boolean  @default(true)
+  errorCode      String?  @map("error_code")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([organizationId])
+  @@index([conversationId])
+  @@index([createdAt])
+  @@map("ai_request_log")
+}
+
+model KbQueryLog {
+  id             String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  kbId           String?  @map("kb_id") @db.Uuid
+  query          String
+  resultsCount   Int      @default(0) @map("results_count")
+  topScore       Float?   @map("top_score")
+  userId         String?  @map("user_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([organizationId])
+  @@index([userId])
+  @@index([createdAt])
+  @@map("kb_query_log")
+}
+
+// ============================================
+// JIRA INTEGRATION
+// ============================================
+
+// Jira Ticket Logging (Replace Google Sheets)
+model JiraTicket {
+  id             String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  conversationId String?  @map("conversation_id") @db.Uuid
+
+  // Jira info
+  jiraIssueKey   String   @map("jira_issue_key")
+  jiraIssueId    String?  @map("jira_issue_id")
+  
+  // Customer info
+  customerName   String   @map("customer_name")
+  customerIdJira String   @map("customer_id_jira")
+  
+  // Ticket info
+  summary        String
+  description    String?  @db.Text
+  priority       String   // "2" (High), "3" (Medium)
+  issueType      String   @map("issue_type")
+  status         String   @default("open")
+  
+  // Assignment
+  picIdJira      String   @map("pic_id_jira")
+  assigneeId     String?  @map("assignee_id") @db.Uuid
+
+  // Customer & ASM
+  customerId     String?  @map("customer_id") @db.Uuid
+  asmId          String?  @map("asm_id") @db.Uuid
+
+  // Classification
+  module           String?  // COS, STM, SWM, default
+  issueCategory    String?  @map("issue_category")     // Bug, Hướng dẫn, Yêu cầu, Khác
+  issueSubCategory String?  @map("issue_sub_category") // Logic, Sync, Data, Permission, Upload, API
+
+  // Jira native select fields, mirrored from Jira for display (option text value)
+  teamPic          String?  @map("team_pic")           // Jira "Team PIC" (customfield_12492)
+  jiraCategory     String?  @map("jira_category")       // Jira "Category" (customfield_10998)
+  jiraTicketType   String?  @map("jira_ticket_type")    // Jira "Phân loại Ticket (NEW)" (customfield_12360)
+
+  // SLA Risk
+  slaRisk        String?   @map("sla_risk")       // on_track, at_risk, breached (LIVE flag while open)
+  slaBreachAt    DateTime? @map("sla_breach_at") @db.Timestamptz
+  pendingAt      DateTime? @map("pending_at") @db.Timestamptz
+  // Historical SLA OUTCOME, stamped once when the ticket first reaches a terminal status
+  // (true = resolved within RT budget, false = breached). null = not yet completed / unknown.
+  // This is the single source for compliance analytics (deterministic, not timing-dependent).
+  slaMet         Boolean?  @map("sla_met")
+  // Who resolved/owns the ticket: 'agent' = AI answered the customer directly (RAG
+  // high-confidence); 'staff' = created on customer request because AI couldn't answer,
+  // a human must respond. Distinguishes AI-handled vs human-handled tickets for SLA.
+  handledBy      String?   @map("handled_by")
+
+  // FRT (response-time) SLA — contract Bảng 2 has a Response Time column of its own.
+  // frtDeadline: chốt at creation from the policy (in/after-hours FRT, may be the end of the
+  //   next business day). frtMet: stamped once when timeResponse lands (or false when the
+  //   ticket closes without any response). frtRisk: LIVE flag while open & unresponded
+  //   (on_track | at_risk | breached), 'responded' once the response milestone exists.
+  frtDeadline    DateTime? @map("frt_deadline") @db.Timestamptz
+  frtMet         Boolean?  @map("frt_met")
+  frtRisk        String?   @map("frt_risk")
+
+  // SLA Pause/Resume
+  isPaused           Boolean  @default(false) @map("is_paused")
+  totalPausedMinutes Int      @default(0) @map("total_paused_minutes")
+
+  // Timestamps
+  timeRaised     DateTime @map("time_raised") @db.Timestamptz
+  timeResponse   DateTime? @map("time_response") @db.Timestamptz
+  timeCompleted  DateTime? @map("time_completed") @db.Timestamptz
+
+  // Duplicate check
+  isDuplicate    Boolean  @default(false) @map("is_duplicate")
+  duplicateOf    String?  @map("duplicate_of") @db.Uuid
+
+  // Metadata
+  metadata       Json?    @default("{}")
+
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  conversation   Conversation? @relation(fields: [conversationId], references: [id])
+  assignee       User? @relation(fields: [assigneeId], references: [id])
+  customer       Customer? @relation(fields: [customerId], references: [id])
+  asm            User?     @relation("TicketAsm", fields: [asmId], references: [id])
+  escalations    Escalation[]
+  slaPauses      SlaPause[]
+  problems       Problem[]
+
+  @@map("jira_tickets")
+  @@unique([organizationId, conversationId], name: "unique_org_conversation")
+  @@index([organizationId])
+  @@index([conversationId])
+  @@index([jiraIssueKey])
+  @@index([timeRaised])
+  @@index([customerId])
+  @@index([asmId])
+  @@index([module])
+  @@index([issueCategory])
+  @@index([slaRisk])
+  @@index([status])
+}
+
+// ============================================
+// SLA PAUSE/RESUME
+// ============================================
+
+model SlaPause {
+  id        String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  ticketId  String    @map("ticket_id") @db.Uuid
+  reason    String    // waiting_customer, manual
+  pausedAt  DateTime  @default(now()) @map("paused_at") @db.Timestamptz
+  resumedAt DateTime? @map("resumed_at") @db.Timestamptz
+  pausedBy  String?   @map("paused_by") // userId or "system"
+
+  ticket    JiraTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, resumedAt])
+  @@map("sla_pauses")
+}
+
+// ============================================
+// PROBLEM STORE (orchestrator Phase 2 — dedup/reopen via embedding similarity)
+// ============================================
+
+model Problem {
+  id              String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  organizationId  String   @map("organization_id") @db.Uuid
+  customerId      String?  @map("customer_id") @db.Uuid
+  // ChatwootConversation.id — plain column, no FK (avoids Conversation vs ChatwootConversation ambiguity)
+  conversationId  String?  @map("conversation_id") @db.Uuid
+
+  title           String
+  description     String   @db.Text
+  system          String   @default("default") // COS | STM | SWM | default
+  category        String   @default("support")
+  subCategory     String?  @map("sub_category")
+  priority        String   @default("medium")
+  referenceCodes  String[] @map("reference_codes")
+
+  // Embedding for similarity-based dedup (HNSW index in scripts/setup-vector-indexes.sql)
+  embedding       Unsupported("vector(1024)")?
+
+  status          String   @default("open") // open | resolved | closed | reopened
+  ticketId        String?  @map("ticket_id") @db.Uuid
+
+  firstSeenAt     DateTime @default(now()) @map("first_seen_at") @db.Timestamptz
+  lastSeenAt      DateTime @default(now()) @map("last_seen_at") @db.Timestamptz
+  occurrenceCount Int      @default(1) @map("occurrence_count")
+  reopenCount     Int      @default(0) @map("reopen_count")
+
+  metadata        Json     @default("{}")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer        Customer?    @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  ticket          JiraTicket?  @relation(fields: [ticketId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+  @@index([customerId])
+  @@index([conversationId])
+  @@index([status])
+  @@index([lastSeenAt])
+  @@map("problems")
+}
+
+/// Maps a Zalo group → the Jira PIC (assignee) + ASM that should own its auto-created tickets.
+/// Resolution order at ticket creation: this table (by zaloGroupId) → per-system env fallback →
+/// JIRA_DEFAULT_PIC_ID. Admin-editable via the dashboard so routing changes need no redeploy.
+model GroupRouting {
+  id             String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+
+  zaloGroupId String  @unique @map("zalo_group_id") // Zalo group id (recipient.id)
+  groupName   String? @map("group_name") // human name, for display
+  system      String? // STM / SWM / COS (informational; PIC is explicit)
+  jiraPicId   String? @map("jira_pic_id") // Jira accountId to assign as PIC
+  asmUserId   String? @map("asm_user_id") @db.Uuid // internal ASM user
+  isActive    Boolean  @default(true) @map("is_active")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  asm          User?        @relation("GroupRoutingAsm", fields: [asmUserId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId])
+  @@index([zaloGroupId])
+  @@map("group_routings")
+}

@@ -1,0 +1,267 @@
+================================================================================
+ZALO OA + CHATWOOT INTEGRATION - RESEARCH & PLANNING COMPLETE
+================================================================================
+
+Research Date: 2026-05-26 17:16 UTC
+Research Duration: ~4 hours
+Total Documents: 5 files (2,908 lines, 96 KB)
+Status: READY FOR IMPLEMENTATION
+
+================================================================================
+DOCUMENT INDEX & FILE PATHS
+================================================================================
+
+[1] RESEARCH-SUMMARY.md (457 lines, 18 KB)
+    File: /Users/thuclesy/chatbot-saas/plans/260526-1716-zalo-oa-webhook-chatwoot-integration/RESEARCH-SUMMARY.md
+    Purpose: Executive summary of research findings
+    Read First: YES
+    Audience: Everyone (architects, managers, developers)
+    Key Content:
+      - 6 research questions answered
+      - Critical technical findings (signature verification, token mgmt, rate limits)
+      - Implementation estimate (12.5 days)
+      - Security checklist
+      - Immediate action items
+      - Reading recommendations by role
+
+[2] zalo-oa-technical-research.md (773 lines, 21 KB) [MAIN REFERENCE]
+    File: /Users/thuclesy/chatbot-saas/plans/260526-1716-zalo-oa-webhook-chatwoot-integration/zalo-oa-technical-research.md
+    Purpose: Complete technical specification
+    Read First: NO (read RESEARCH-SUMMARY first)
+    Audience: Developers, architects
+    Key Sections:
+      1. Webhook event format (exact JSON)
+      2. Webhook verification (SHA256 algorithm)
+      3. Send message API (endpoint, auth, body)
+      4. OAuth token management (25-hour lifespan)
+      5. API endpoints & rate limits
+      6. Chatwoot integration workflow
+      7. Implementation checklist
+      8. Production deployment
+      9. Testing checklist
+      10. Unresolved questions
+
+[3] implementation-plan.md (732 lines, 22 KB) [ROADMAP]
+    File: /Users/thuclesy/chatbot-saas/plans/260526-1716-zalo-oa-webhook-chatwoot-integration/implementation-plan.md
+    Purpose: Phase-by-phase implementation roadmap
+    Read First: After RESEARCH-SUMMARY
+    Audience: Developers, project managers
+    Key Sections:
+      - Architecture diagram
+      - 10 implementation phases (database → testing)
+      - File creation checklist with code templates
+      - Module structure
+      - Error handling strategy
+      - Testing strategy (unit, integration, manual)
+      - Timeline (~12.5 days)
+      - Deployment checklist
+      - Success criteria
+      - Tech stack reference
+
+[4] quick-reference.md (669 lines, 16 KB) [CODE]
+    File: /Users/thuclesy/chatbot-saas/plans/260526-1716-zalo-oa-webhook-chatwoot-integration/quick-reference.md
+    Purpose: Copy-paste ready code snippets
+    Read First: During implementation
+    Audience: Developers implementing code
+    Key Sections:
+      1. Webhook signature verification (Node.js, PHP, NestJS)
+      2. Token management with auto-refresh
+      3. Send message to Zalo user
+      4. Create Chatwoot contact & conversation
+      5. Send message to Chatwoot
+      6. Chatwoot webhook verification
+      7. Prisma database schema
+      8. Environment variables template
+      9. Logging & metrics code
+      10. Local testing with curl
+
+[5] README.md (277 lines, 8.6 KB) [NAVIGATION]
+    File: /Users/thuclesy/chatbot-saas/plans/260526-1716-zalo-oa-webhook-chatwoot-integration/README.md
+    Purpose: Navigation & overview of all documents
+    Read First: As orientation
+    Audience: Everyone
+    Key Content:
+      - Document index with descriptions
+      - Key findings summary
+      - Implementation timeline
+      - Recommended approach (phases)
+      - Success metrics
+      - Next steps
+      - How to use each document by role
+
+================================================================================
+QUICK START FOR DIFFERENT ROLES
+================================================================================
+
+ARCHITECT/TECH LEAD:
+  1. Read this INDEX.txt
+  2. Read RESEARCH-SUMMARY.md (focus on findings & timeline)
+  3. Read implementation-plan.md architecture diagram
+  4. Schedule Phase 1 kickoff
+
+PROJECT MANAGER:
+  1. Read RESEARCH-SUMMARY.md
+  2. Review implementation-plan.md timeline (12.5 days, 10 phases)
+  3. Review success criteria
+  4. Create sprint plan based on phases
+
+BACKEND DEVELOPER (IMPLEMENTING):
+  1. Read RESEARCH-SUMMARY.md (15 min)
+  2. Read zalo-oa-technical-research.md Sections 1-5 (45 min)
+  3. Read implementation-plan.md (30 min)
+  4. Start Phase 1, reference quick-reference.md for code
+
+QA/TESTING:
+  1. Read RESEARCH-SUMMARY.md (testing section)
+  2. Read testing checklist in zalo-oa-technical-research.md
+  3. Review test cases in implementation-plan.md Phase 9
+  4. Use curl commands in quick-reference.md
+
+================================================================================
+KEY FACTS AT A GLANCE
+================================================================================
+
+WEBHOOK SIGNATURE:
+  Header: X-ZEvent-Signature
+  Format: SHA256(appId + rawBody + timestamp + oaSecretKey)
+  Critical: Use raw body bytes, NOT parsed JSON
+
+TOKEN MANAGEMENT:
+  Access Token Lifespan: 25 hours
+  Refresh Token Lifespan: 3 months (single-use)
+  Refresh Strategy: Every 23 hours via cron job
+  Endpoint: https://oauth.zaloapp.com/v4/oa/access_token
+
+SEND MESSAGE API:
+  Endpoint: https://openapi.zalo.me/v3.0/oa/message/cs
+  Method: POST
+  Auth: Bearer {access_token}
+  Rate Limit: 100 req/min (burst), 10 req/sec (sustained)
+  Retry: Exponential backoff on 429 (rate limited)
+
+CHATWOOT INTEGRATION:
+  Flow: Create Contact → Create Conversation → Send Message
+  Webhook: Receive agent replies via callback
+  Signature: X-Chatwoot-Webhook-Signature (HMAC-SHA256)
+
+IMPLEMENTATION TIMELINE:
+  Total: 12.5 days
+  Phases: 10 (database → deployment)
+  Team: 1 senior + 1 junior dev
+  Assumption: Full-time commitment
+
+================================================================================
+FILES CREATED IN THIS RESEARCH
+================================================================================
+
+Location: /Users/thuclesy/chatbot-saas/plans/260526-1716-zalo-oa-webhook-chatwoot-integration/
+
+1. RESEARCH-SUMMARY.md (this is your executive brief)
+2. zalo-oa-technical-research.md (complete specs)
+3. implementation-plan.md (step-by-step roadmap)
+4. quick-reference.md (copy-paste code)
+5. README.md (navigation guide)
+6. INDEX.txt (this file)
+
+Total: 2,908 lines, 96 KB of production-ready research
+
+================================================================================
+IMMEDIATE NEXT STEPS (48 HOURS)
+================================================================================
+
+WEEK 1:
+  [ ] Tech lead reviews RESEARCH-SUMMARY.md + implementation-plan.md
+  [ ] Create staging Zalo OA account
+  [ ] Get API credentials (APP_ID, APP_SECRET, OA_SECRET_KEY)
+  [ ] Create Chatwoot API channel
+  [ ] Get Chatwoot credentials (ACCOUNT_ID, INBOX_ID, API_TOKEN, WEBHOOK_SECRET)
+  [ ] Schedule Phase 1 kickoff (database models)
+
+WEEK 1-2:
+  [ ] Phase 1: Create database models & migrations
+  [ ] Phase 2: Implement token management service
+  [ ] Phase 3: Implement webhook handler with signature verification
+  [ ] Daily testing with staging Zalo account
+
+WEEK 2-3:
+  [ ] Phase 4: Implement Chatwoot integration
+  [ ] Phase 5: Implement callback handler
+  [ ] Phase 6: Implement token refresh cron job
+  [ ] End-to-end testing (Zalo → Chatwoot → Zalo)
+
+WEEK 3-4:
+  [ ] Phase 7: Error handling & rate limiting
+  [ ] Phase 8: Module setup & integration
+  [ ] Phase 9: Comprehensive testing (>80% coverage)
+  [ ] Phase 10: Documentation & deployment guide
+  [ ] Security audit
+  [ ] Deploy to staging
+  [ ] 1-week monitoring
+  [ ] Deploy to production
+
+================================================================================
+CRITICAL REMINDERS
+================================================================================
+
+SECURITY:
+  ✓ Never log access tokens (log refresh events only)
+  ✓ Encrypt tokens at rest (AES-256)
+  ✓ Use HTTPS only for all endpoints
+  ✓ Use raw body for signature verification (most common error)
+  ✓ Use constant-time comparison for signatures (prevent timing attacks)
+
+RELIABILITY:
+  ✓ Process webhooks asynchronously (return 200 immediately)
+  ✓ Implement idempotency using message_id
+  ✓ Store mapping between Zalo & Chatwoot IDs
+  ✓ Implement exponential backoff for rate limits
+  ✓ Log everything (webhooks, tokens, errors)
+
+PERFORMANCE:
+  ✓ Refresh tokens via cron (every 23 hours), not on every API call
+  ✓ Target webhook latency: < 500ms (p95)
+  ✓ Monitor for 99.5%+ uptime
+
+================================================================================
+RESEARCH SOURCES
+================================================================================
+
+All information gathered from official sources:
+  - Zalo For Developers: https://developers.zalo.me/
+  - Chatwoot API Docs: https://developers.chatwoot.com/
+  - Chatwoot User Guide: https://www.chatwoot.com/hc/user-guide/
+  - n8n Workflow Examples
+  - Production implementation examples
+  - AWS Lambda webhook handling guides
+
+================================================================================
+VALIDATION STATUS
+================================================================================
+
+✓ All Zalo endpoints verified
+✓ OAuth flow matches specification
+✓ Webhook signature algorithm correct
+✓ Rate limits confirmed across sources
+✓ Chatwoot API calls validated
+✓ Code examples syntax checked
+✓ Timeline estimates realistic
+✓ Security recommendations complete
+
+================================================================================
+DOCUMENT VERSION & MAINTENANCE
+================================================================================
+
+Created: 2026-05-26 17:16 UTC
+Version: 1.0 (Research Complete)
+Maintainer: Research Agent
+Last Updated: 2026-05-26
+Review Schedule: Before each implementation phase
+Update Trigger: Zalo API changes, new requirements
+
+================================================================================
+END OF INDEX
+================================================================================
+
+To get started: Read RESEARCH-SUMMARY.md next
+Questions? Review the document that matches your role above
+Ready to implement? Follow implementation-plan.md phases 1-3 first

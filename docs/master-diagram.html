@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Chatbot SaaS — Master Architecture Diagram</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<style>
+  :root {
+    --bg:        #0b0f1a;
+    --panel:     #111726;
+    --panel-2:   #161e30;
+    --border:    #243049;
+    --text:      #e6edf6;
+    --muted:     #8b9bb4;
+    --zalo:      #2563eb;
+    --chatwoot:  #16a34a;
+    --ai:        #8b5cf6;
+    --jira:      #ea580c;
+    --data:      #0891b2;
+    --gateway:   #d97706;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+
+  header {
+    position: sticky; top: 0; z-index: 50;
+    display: flex; align-items: center; gap: 16px;
+    padding: 12px 22px; background: rgba(11,15,26,.92);
+    backdrop-filter: blur(8px); border-bottom: 1px solid var(--border);
+  }
+  header h1 { font-size: 17px; margin: 0; font-weight: 650; letter-spacing: .2px; }
+  header .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  header .spacer { flex: 1; }
+  .controls { display: flex; gap: 8px; }
+  .btn {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+    padding: 7px 13px; border-radius: 8px; cursor: pointer; font-size: 12.5px;
+    transition: .15s; user-select: none;
+  }
+  .btn:hover { background: #1d273d; border-color: #3a4a6b; }
+
+  .legend {
+    display: flex; flex-wrap: wrap; gap: 14px; padding: 10px 22px;
+    background: var(--panel); border-bottom: 1px solid var(--border); font-size: 12px;
+  }
+  .legend .item { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+  .legend .dot { width: 13px; height: 13px; border-radius: 3px; display: inline-block; }
+  .legend .hint { margin-left: auto; color: var(--muted); font-style: italic; }
+
+  #diagram-wrap {
+    width: 100%; overflow: auto; padding: 22px;
+    background:
+      radial-gradient(circle at 18% 12%, rgba(37,99,235,.07), transparent 42%),
+      radial-gradient(circle at 82% 78%, rgba(139,92,246,.07), transparent 45%);
+  }
+  .mermaid { display: flex; justify-content: center; transform-origin: top center; }
+
+  /* node text legibility on dark */
+  .mermaid .nodeLabel, .mermaid .edgeLabel, .mermaid span { color: #f1f5fb !important; }
+  .mermaid .cluster-label, .mermaid .cluster span { color: #cdd9ec !important; font-weight: 600; }
+  .mermaid .edgeLabel { background: #0b0f1a !important; padding: 1px 5px !important; border-radius: 4px; }
+  .mermaid .node rect, .mermaid .node polygon { cursor: pointer; }
+
+  /* Modal */
+  .modal-bg {
+    display: none; position: fixed; inset: 0; z-index: 100;
+    background: rgba(3,6,14,.72); backdrop-filter: blur(3px);
+    align-items: center; justify-content: center; padding: 24px;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    max-width: 620px; width: 100%; max-height: 82vh; overflow: auto;
+    box-shadow: 0 24px 60px rgba(0,0,0,.55);
+  }
+  .modal .head {
+    display: flex; align-items: center; gap: 10px; padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .modal .head .tag {
+    font-size: 11px; padding: 3px 9px; border-radius: 20px; font-weight: 600;
+    color: #fff;
+  }
+  .modal .head h2 { font-size: 17px; margin: 0; flex: 1; }
+  .modal .head .x { cursor: pointer; color: var(--muted); font-size: 22px; line-height: 1; }
+  .modal .body { padding: 18px 20px; font-size: 13.5px; line-height: 1.6; color: #d7e0ee; }
+  .modal .body h4 { margin: 16px 0 6px; font-size: 12px; text-transform: uppercase;
+    letter-spacing: .6px; color: var(--muted); }
+  .modal .body ul { margin: 6px 0; padding-left: 18px; }
+  .modal .body li { margin: 3px 0; }
+  .modal .body code { background: #0b1120; border: 1px solid var(--border); padding: 1px 6px;
+    border-radius: 5px; font-size: 12px; color: #9ad1ff; }
+  .modal .body .kv { color: var(--muted); }
+
+  footer { padding: 16px 22px; color: var(--muted); font-size: 12px; border-top: 1px solid var(--border); }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>🤖 Chatbot SaaS — Master Architecture</h1>
+    <div class="sub">Zalo OA → Chatwoot → Orchestrator (RAG + Ticket) → Jira · Multi-tenant · NestJS 10 + Prisma + pgvector</div>
+  </div>
+  <div class="spacer"></div>
+  <div class="controls">
+    <button class="btn" onclick="zoom(-0.1)">－</button>
+    <button class="btn" onclick="resetZoom()">100%</button>
+    <button class="btn" onclick="zoom(0.1)">＋</button>
+  </div>
+</header>
+
+<div class="legend">
+  <div class="item"><span class="dot" style="background:var(--zalo)"></span> Zalo / Messaging</div>
+  <div class="item"><span class="dot" style="background:var(--chatwoot)"></span> Chatwoot / Inbox</div>
+  <div class="item"><span class="dot" style="background:var(--ai)"></span> AI / Orchestrator</div>
+  <div class="item"><span class="dot" style="background:var(--jira)"></span> Jira / Ticket</div>
+  <div class="item"><span class="dot" style="background:var(--data)"></span> Data layer</div>
+  <div class="item"><span class="dot" style="background:var(--gateway)"></span> Gateway / Security</div>
+  <div class="hint">💡 Click vào bất kỳ node nào để xem chi tiết kỹ thuật</div>
+</div>
+
+<div id="diagram-wrap">
+<pre class="mermaid">
+%%{init: {
+  "theme": "dark",
+  "flowchart": { "curve": "basis", "nodeSpacing": 42, "rankSpacing": 58, "padding": 10 },
+  "themeVariables": {
+    "fontFamily": "Segoe UI, sans-serif",
+    "fontSize": "13px",
+    "clusterBkg": "#0e1422",
+    "clusterBorder": "#2a3756",
+    "lineColor": "#5b6b8c",
+    "edgeLabelBackground": "#0b0f1a"
+  }
+}}%%
+flowchart TD
+
+%% ===================== EXTERNAL SYSTEMS =====================
+subgraph EXT["🌐 EXTERNAL SYSTEMS"]
+  direction LR
+  ZALO["📱 Zalo OA<br/><i>Khách hàng chat</i>"]
+  CW["💬 Chatwoot<br/><i>Omnichannel inbox</i>"]
+  JIRA["🎫 Jira<br/><i>COS / STM / SWM</i>"]
+  NOTIF["📨 Slack / Email<br/><i>Alerts &amp; SLA</i>"]
+end
+
+%% ===================== API GATEWAY =====================
+subgraph GW["🔐 API GATEWAY & SECURITY"]
+  direction LR
+  JWT["🔑 JWT Auth Guard<br/><i>global · sets req.user</i>"]
+  THROTTLE["⏱️ Rate Limiting<br/><i>100 req / 60s</i>"]
+  CLS["🏢 Tenant Context (CLS)<br/><i>org_id per request</i>"]
+end
+
+%% ===================== BACKEND =====================
+subgraph BE["⚙️ BACKEND — NestJS · 30 Modules"]
+  direction TB
+
+  subgraph INTEG["🔌 Integrations"]
+    direction LR
+    ZMOD["Zalo<br/>webhook + bridge"]
+    CWMOD["Chatwoot<br/>API + webhook"]
+    JMOD["Jira<br/>ticket sync"]
+  end
+
+  subgraph QUEUE["📥 Queue · Bull + Redis"]
+    direction LR
+    BUFFER["🧮 Message Buffer<br/><i>debounce ~20s · Redis Lua</i>"]
+    BULL["⚡ Bull Workers<br/><i>orchestrator jobs</i>"]
+  end
+
+  subgraph ORCH["🧠 Orchestrator — Hybrid 2-Tier"]
+    direction TB
+    subgraph T1["Tier 1 · Deterministic pipeline"]
+      direction LR
+      A1["1·Segmentation<br/><i>tách issue</i>"]
+      A2["2·ProblemMatch<br/><i>vector dedup</i>"]
+      A3["3·Retrieval<br/><i>RAG KB</i>"]
+      A4["4·Response<br/><i>soạn trả lời</i>"]
+      A5["5·Ticket<br/><i>Jira gated</i>"]
+      A1 --> A2 --> A3 --> A4 --> A5
+    end
+    IMG["🖼️ Image Agent<br/><i>OCR / vision</i>"]
+    T2["🧭 Tier 2 · LLM Router<br/><i>KB / status / escalate / smalltalk</i>"]
+  end
+
+  subgraph AIE["🤖 AI Engine"]
+    direction LR
+    RAG["RAG Pipeline"]
+    EMB["Embedding<br/><i>nomic 768d</i>"]
+    CHAT["Chat / LLM"]
+  end
+
+  subgraph OTHER["📦 Domain Modules (others)"]
+    direction LR
+    OM1["SLA · Risk<br/>Escalations"]
+    OM2["Customers<br/>Departments · Users"]
+    OM3["Knowledge Base<br/>+ Learning"]
+    OM4["Analytics<br/>Notifications · Admin"]
+  end
+end
+
+%% ===================== DATA LAYER =====================
+subgraph DATA["🗄️ DATA LAYER"]
+  direction LR
+  PG["🐘 PostgreSQL<br/><i>26 Prisma models · RLS per org_id</i>"]
+  PGV["🧬 pgvector<br/><i>768d · HNSW · cosine</i>"]
+  PROB["🔁 Problem Store<br/><i>vector dedup 0.85 · auto-reopen</i>"]
+  REDIS["🟥 Redis<br/><i>Bull queue + cache + buffer</i>"]
+end
+
+%% ===================== DATA FLOW =====================
+ZALO -- "1· tin nhắn" --> ZMOD
+ZMOD -- "2· bridge (reuse contact)" --> CW
+CW -- "3· webhook" --> CWMOD
+CWMOD --> JWT --> THROTTLE --> CLS
+CLS -- "4· enqueue" --> BUFFER
+BUFFER -- "5· gom batch ~20s" --> BULL
+BULL -- "6· process(job)" --> A1
+
+A2 <-- "similarity" --> PROB
+A3 <-- "top-K chunks" --> PGV
+A3 -.-> RAG
+RAG --> EMB --> PGV
+A4 -.-> CHAT
+A5 -- "create / reopen / comment" --> JMOD
+JMOD -- "7· REST" --> JIRA
+A1 -. "no issue" .-> T2
+T2 -. "answer / escalate" .-> A4
+IMG -. "describe ảnh" .-> A5
+
+A4 -- "8· reply (gated)" --> CWMOD
+CWMOD -- "9· send" --> CW
+CW -- "10· trả lời" --> ZALO
+
+OM1 -- "SLA breach" --> NOTIF
+ORCH --> AIE
+BE --> PG
+PROB --- PG
+BULL --- REDIS
+BUFFER --- REDIS
+
+%% ===================== STYLING =====================
+classDef zalo     fill:#13294d,stroke:#2563eb,stroke-width:1.5px,color:#dbeafe;
+classDef chatwoot fill:#0f2e1c,stroke:#16a34a,stroke-width:1.5px,color:#dcfce7;
+classDef ai       fill:#241644,stroke:#8b5cf6,stroke-width:1.5px,color:#ede9fe;
+classDef jira     fill:#3a1c08,stroke:#ea580c,stroke-width:1.5px,color:#ffedd5;
+classDef data     fill:#072a33,stroke:#0891b2,stroke-width:1.5px,color:#cffafe;
+classDef gateway  fill:#3a2807,stroke:#d97706,stroke-width:1.5px,color:#fef3c7;
+classDef neutral  fill:#161e30,stroke:#39496b,stroke-width:1px,color:#dbe4f3;
+
+class ZALO,ZMOD zalo;
+class CW,CWMOD,NOTIF chatwoot;
+class A1,A2,A3,A4,A5,IMG,T2,RAG,EMB,CHAT,BUFFER,BULL ai;
+class JIRA,JMOD,A5 jira;
+class PG,PGV,PROB,REDIS data;
+class JWT,THROTTLE,CLS gateway;
+class OM1,OM2,OM3,OM4 neutral;
+
+%% ===================== CLICK HANDLERS =====================
+click ZALO     call showDetail("ZALO")
+click CW       call showDetail("CW")
+click JIRA     call showDetail("JIRA")
+click NOTIF    call showDetail("NOTIF")
+click JWT      call showDetail("JWT")
+click THROTTLE call showDetail("THROTTLE")
+click CLS      call showDetail("CLS")
+click ZMOD     call showDetail("ZMOD")
+click CWMOD    call showDetail("CWMOD")
+click JMOD     call showDetail("JMOD")
+click BUFFER   call showDetail("BUFFER")
+click BULL     call showDetail("BULL")
+click A1       call showDetail("A1")
+click A2       call showDetail("A2")
+click A3       call showDetail("A3")
+click A4       call showDetail("A4")
+click A5       call showDetail("A5")
+click IMG      call showDetail("IMG")
+click T2       call showDetail("T2")
+click RAG      call showDetail("RAG")
+click EMB      call showDetail("EMB")
+click CHAT     call showDetail("CHAT")
+click PG       call showDetail("PG")
+click PGV      call showDetail("PGV")
+click PROB     call showDetail("PROB")
+click REDIS    call showDetail("REDIS")
+click OM1      call showDetail("OM1")
+click OM2      call showDetail("OM2")
+click OM3      call showDetail("OM3")
+click OM4      call showDetail("OM4")
+</pre>
+</div>
+
+<footer>
+  📐 Single-diagram overview · Nguồn: <code>app.module.ts</code> (30 modules) ·
+  <code>orchestrator/**</code> (6 agents) · <code>schema.prisma</code> (26 models) · <code>CLAUDE.md</code>
+</footer>
+
+<!-- ===================== MODAL ===================== -->
+<div class="modal-bg" id="modalBg" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="head">
+      <span class="tag" id="mTag">node</span>
+      <h2 id="mTitle">Title</h2>
+      <span class="x" onclick="closeModal()">×</span>
+    </div>
+    <div class="body" id="mBody"></div>
+  </div>
+</div>
+
+<script>
+mermaid.initialize({ startOnLoad: true, securityLevel: 'loose' });
+
+/* ---------- Detail content for each node ---------- */
+const DETAILS = {
+  ZALO: { c:'#2563eb', t:'Zalo OA', h:'External · Messaging',
+    b:`<p>Kênh chat khách hàng. Zalo Official Account gửi tin qua <b>webhook</b>.</p>
+       <h4>Kỹ thuật</h4><ul>
+       <li>Chữ ký webhook ký trên <code>req.rawBody</code> (KHÔNG phải <code>JSON.stringify</code>).</li>
+       <li>Bridge tái dùng contact/conversation theo identifier — không tạo mới mỗi tin (giữ gom cụm).</li></ul>` },
+  CW: { c:'#16a34a', t:'Chatwoot', h:'External · Omnichannel inbox',
+    b:`<p>Hệ thống inbox trung tâm. Nhận tin từ Zalo bridge, là nơi bot &amp; agent trả lời.</p>
+       <h4>Payload thật</h4><ul>
+       <li><code>inbox_id</code> ở <code>conversation.inbox_id</code></li>
+       <li>contact ở <code>conversation.meta.sender</code>, message ở top-level</li>
+       <li><code>AI_ENABLED_INBOXES</code> (CSV) quyết định inbox nào kích hoạt orchestrator</li></ul>` },
+  JIRA: { c:'#ea580c', t:'Jira', h:'External · Ticketing (COS / STM / SWM)',
+    b:`<p>Hệ thống ticket cho các sản phẩm logistics. Ticket Agent tạo / reopen / comment qua REST.</p>
+       <h4>Gating</h4><ul><li>Tạo ticket thật bị "gated" — chỉ chạy khi cấu hình bật.</li>
+       <li>Ảnh lỗi (OCR) được nhúng vào description ticket.</li></ul>` },
+  NOTIF: { c:'#16a34a', t:'Slack / Email', h:'External · Alerts',
+    b:`<p>Kênh cảnh báo SLA breach &amp; thông báo nội bộ (module Notifications + SLA Risk).</p>` },
+
+  JWT: { c:'#d97706', t:'JWT Auth Guard', h:'Gateway · Security (global)',
+    b:`<p>Guard toàn cục chạy đầu tiên, verify access token rồi set <code>req.user</code>.</p>
+       <h4>Code</h4><ul><li><code>JwtAuthGuard</code> + <code>RolesGuard</code> + <code>ThrottlerGuard</code> đăng ký qua <code>APP_GUARD</code>.</li>
+       <li>JWT secret verify trong <code>TenantContextMiddleware</code> trước khi tin claim <code>org</code>.</li></ul>` },
+  THROTTLE: { c:'#d97706', t:'Rate Limiting', h:'Gateway · Throttler',
+    b:`<p>Chống abuse. Mặc định <code>100</code> request / <code>60s</code>.</p>
+       <h4>Cờ</h4><ul><li><code>RATE_LIMIT_MAX</code>, <code>RATE_LIMIT_TTL</code></li></ul>` },
+  CLS: { c:'#d97706', t:'Tenant Context (CLS)', h:'Gateway · Multi-tenancy',
+    b:`<p>Async context (<code>nestjs-cls</code>) lưu <code>org_id</code> / <code>user_id</code> mỗi request.</p>
+       <h4>Quan trọng</h4><ul>
+       <li><code>TenantContextMiddleware</code> chạy TRƯỚC mọi DB query.</li>
+       <li>Kết hợp với <b>RLS</b> ở Postgres → cô lập dữ liệu per <code>org_id</code>.</li></ul>` },
+
+  ZMOD: { c:'#2563eb', t:'Zalo Module', h:'Integration',
+    b:`<p>Nhận webhook Zalo, verify chữ ký RAW body, bridge sang Chatwoot.</p>` },
+  CWMOD: { c:'#16a34a', t:'Chatwoot Module', h:'Integration',
+    b:`<p>API + webhook service. Endpoint nhận <code>@Body() any</code> để strict ValidationPipe không 400 payload thật.</p>
+       <h4>Buffer handoff</h4><ul><li><code>chatwoot-webhook.service.ts:271</code> → đẩy vào debounce buffer.</li></ul>` },
+  JMOD: { c:'#ea580c', t:'Jira Module', h:'Integration',
+    b:`<p>Đồng bộ ticket. Ticket Agent (<code>ticket-agent.service.ts</code>) thực thi create / reopen / comment.</p>` },
+
+  BUFFER: { c:'#8b5cf6', t:'Message Buffer (debounce)', h:'Queue · Redis Lua',
+    b:`<p><b>Gom tin nhắn rời rạc thành 1 batch</b> để xử lý một lần (tránh tạo ticket trùng).</p>
+       <h4>Cơ chế</h4><ul>
+       <li>Debounce <code>MESSAGE_BUFFER_DEBOUNCE_MS = 20000</code> (~20s im lặng).</li>
+       <li>Redis-backed Lua script → sống sót qua restart (không phải in-process setTimeout).</li>
+       <li>Cap theo <code>maxWait</code> &amp; <code>maxMsgs</code> để không chờ vô hạn.</li></ul>` },
+  BULL: { c:'#8b5cf6', t:'Bull Workers', h:'Queue · Redis',
+    b:`<p>Worker xử lý orchestrator job. Timeout <code>ORCH_JOB_TIMEOUT_MS = 120000</code>.</p>
+       <h4>Job</h4><ul><li>Mang <code>messageIds[]</code> của batch → <code>OrchestratorService.process()</code>.</li></ul>` },
+
+  A1: { c:'#8b5cf6', t:'Agent 1 · Segmentation', h:'Orchestrator · Tier 1',
+    b:`<p>Tách batch tin của khách thành các <b>issue</b> riêng (<code>ConversationAnalyzerService</code>).</p>
+       <h4>Lưu ý</h4><ul><li>Chỉ segment batch vừa flush (không re-extract issue đã xử lý) → tránh ticket trùng.</li>
+       <li>Không có issue → rẽ sang <b>Tier 2 Router</b>.</li></ul>` },
+  A2: { c:'#8b5cf6', t:'Agent 2 · ProblemMatch', h:'Orchestrator · Tier 1',
+    b:`<p>Quyết định issue là <b>NEW / APPEND / REOPEN</b> dựa trên vector similarity với Problem Store.</p>
+       <h4>Ngưỡng</h4><ul>
+       <li><code>PROBLEM_SIM_HIGH = 0.85</code> · <code>PROBLEM_SIM_LOW = 0.70</code></li>
+       <li><code>PROBLEM_DEDUP_DAYS = 21</code> · top-K = 5</li>
+       <li>Cũng match theo reference code (DO/DI/ST...).</li></ul>` },
+  A3: { c:'#8b5cf6', t:'Agent 3 · Retrieval (RAG)', h:'Orchestrator · Tier 1',
+    b:`<p>Truy hồi top-K chunk tài liệu từ KB qua pgvector để làm ngữ cảnh trả lời.</p>` },
+  A4: { c:'#8b5cf6', t:'Agent 4 · Response', h:'Orchestrator · Tier 1',
+    b:`<p>Soạn câu trả lời (RAG + chat). Gửi đi nếu <b>auto-reply bật</b> &amp; confidence ≥ ngưỡng.</p>
+       <h4>Gating</h4><ul>
+       <li><code>AI_AUTO_REPLY_ENABLED</code> · <code>AI_CONFIDENCE_THRESHOLD = 0.70</code></li>
+       <li>Dưới ngưỡng → gắn label <code>needs-agent</code> cho người xử lý.</li></ul>` },
+  A5: { c:'#ea580c', t:'Agent 5 · Ticket', h:'Orchestrator · Tier 1',
+    b:`<p>Thực thi hành động Jira theo quyết định của ProblemMatch.</p>
+       <h4>Hành động</h4><ul>
+       <li><b>new</b> → tạo ticket + tạo Problem (lưu embedding).</li>
+       <li><b>append</b> → record occurrence + comment.</li>
+       <li><b>reopen</b> → mở lại ticket + note.</li></ul>` },
+  IMG: { c:'#8b5cf6', t:'Image Agent (Vision/OCR)', h:'Orchestrator',
+    b:`<p>Ảnh khách gửi: tải về → re-host trên domain mình → OCR/describe → nhúng vào ticket.</p>
+       <h4>Prod</h4><ul><li>Chuỗi provider vision; prod chạy <b>Groq</b> (Gemini free tier đã chết).</li>
+       <li>Best-effort: lỗi thì fallback URL gốc, không throw.</li></ul>` },
+  T2: { c:'#8b5cf6', t:'Tier 2 · LLM Router', h:'Orchestrator · Edge cases',
+    b:`<p>Khi không có issue kỹ thuật → router LLM (tool-calling) chọn 1 trong:</p>
+       <ul><li><code>answerFromKb</code> — hỏi nghiệp vụ → RAG.</li>
+       <li><code>getTicketStatus</code> — tra trạng thái đơn/ticket.</li>
+       <li><code>escalateToHuman</code> — phàn nàn / yêu cầu gặp người.</li>
+       <li><code>smalltalk</code> — chào hỏi, cảm ơn.</li></ul>` },
+
+  RAG: { c:'#8b5cf6', t:'RAG Pipeline', h:'AI Engine',
+    b:`<p>Retrieval-augmented generation trên Knowledge Base (chunk + embedding).</p>` },
+  EMB: { c:'#8b5cf6', t:'Embedding', h:'AI Engine · nomic 768d',
+    b:`<p>nomic-embed-text 768 chiều. Cần <b>prefix theo tác vụ</b> (<code>search_query:</code> / <code>search_document:</code>).</p>
+       <h4>Cảnh báo</h4><ul><li>Đổi <code>OLLAMA_EMBED_PREFIX</code> → phải <b>re-embed toàn bộ</b> (<code>reembed-all.ts</code>).</li></ul>` },
+  CHAT: { c:'#8b5cf6', t:'Chat / LLM', h:'AI Engine',
+    b:`<p>Sinh câu trả lời cuối, trả về <code>reply</code> + <code>confidence</code> (high/medium/low/no_match).</p>` },
+
+  PG: { c:'#0891b2', t:'PostgreSQL', h:'Data · 26 models',
+    b:`<p>DB chính, Prisma 5. <b>26 model</b> gồm Organization, Customer, ChatwootConversation/Message,
+       JiraTicket, Problem, KnowledgeBase/Chunk, SlaPolicy/Tracking, Escalation, Notification...</p>
+       <h4>Multi-tenant</h4><ul><li>Row-Level Security per <code>org_id</code> + CLS context.</li></ul>` },
+  PGV: { c:'#0891b2', t:'pgvector', h:'Data · vector search',
+    b:`<p>Mở rộng vector của Postgres. <b>768 chiều · HNSW index · cosine similarity</b>.</p>
+       <h4>Gotcha</h4><ul><li>Cột <code>Unsupported("vector(768)")</code> — Prisma create bỏ field <code>embedding</code>;
+       phải <code>UPDATE ... = $1::vector</code> raw SQL.</li></ul>` },
+  PROB: { c:'#0891b2', t:'Problem Store', h:'Data · dedup engine',
+    b:`<p>Kho "vấn đề" đã biết để dedup &amp; auto-reopen. Mỗi Problem gắn 1 JiraTicket + embedding.</p>
+       <h4>Dedup</h4><ul><li>Vector similarity ngưỡng <b>0.85</b> (high) / 0.70 (low) trong 21 ngày.</li>
+       <li>Khách báo lại → tự reopen ticket đã đóng.</li></ul>` },
+  REDIS: { c:'#0891b2', t:'Redis', h:'Data · queue + cache',
+    b:`<p>Backend cho Bull queue, cache, và debounce buffer (Lua script).</p>` },
+
+  OM1: { c:'#39496b', t:'SLA · Risk · Escalations', h:'Domain modules',
+    b:`<p>SLA Policies, SLA Tracking/Pause, SLA Risk (cảnh báo trước breach), Escalations.</p>` },
+  OM2: { c:'#39496b', t:'Customers · Departments · Users', h:'Domain modules',
+    b:`<p>Quản lý khách hàng (gắn ASM), phòng ban, người dùng + Auth/RefreshToken.</p>` },
+  OM3: { c:'#39496b', t:'Knowledge Base + Learning', h:'Domain modules',
+    b:`<p>KB + chunk embedding. Vòng học (<code>KB_LEARNING_ENABLED</code>): ASM trả lời → KB draft chờ duyệt.</p>` },
+  OM4: { c:'#39496b', t:'Analytics · Notifications · Admin', h:'Domain modules',
+    b:`<p>Thống kê, gửi thông báo, quản trị + monitoring (Bull Board, queue health).</p>` },
+};
+
+function showDetail(id) {
+  const d = DETAILS[id];
+  if (!d) return;
+  document.getElementById('mTag').textContent = d.h;
+  document.getElementById('mTag').style.background = d.c;
+  document.getElementById('mTitle').textContent = d.t;
+  document.getElementById('mBody').innerHTML = d.b;
+  document.getElementById('modalBg').classList.add('open');
+}
+function closeModal() { document.getElementById('modalBg').classList.remove('open'); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+/* ---------- Zoom ---------- */
+let scale = 1;
+function applyZoom() { document.querySelector('.mermaid').style.transform = `scale(${scale})`; }
+function zoom(d) { scale = Math.min(2.2, Math.max(0.4, scale + d)); applyZoom(); }
+function resetZoom() { scale = 1; applyZoom(); }
+</script>
+</body>
+</html>

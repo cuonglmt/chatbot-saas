@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Chatbot SaaS — Technical Documentation</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+  :root {
+    --bg: #0d1117;
+    --bg-alt: #161b22;
+    --bg-card: #11161d;
+    --border: #21262d;
+    --text: #c9d1d9;
+    --text-dim: #8b949e;
+    --accent: #58a6ff;
+    --accent2: #7ee787;
+    --accent3: #d2a8ff;
+    --warn: #f0883e;
+    --code-bg: #1c2128;
+    --pink: #ff7b72;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.65;
+    font-size: 15px;
+  }
+  .layout { display: flex; }
+  /* Sidebar */
+  nav.sidebar {
+    width: 280px;
+    flex-shrink: 0;
+    background: var(--bg-alt);
+    border-right: 1px solid var(--border);
+    height: 100vh;
+    position: sticky;
+    top: 0;
+    overflow-y: auto;
+    padding: 24px 0;
+  }
+  nav.sidebar h1 {
+    font-size: 17px;
+    margin: 0 20px 4px;
+    color: #fff;
+  }
+  nav.sidebar .tag {
+    font-size: 11px;
+    color: var(--text-dim);
+    margin: 0 20px 18px;
+    display: block;
+  }
+  nav.sidebar a {
+    display: block;
+    padding: 7px 20px;
+    color: var(--text-dim);
+    text-decoration: none;
+    font-size: 13.5px;
+    border-left: 2px solid transparent;
+  }
+  nav.sidebar a:hover { color: var(--text); background: rgba(88,166,255,0.06); }
+  nav.sidebar a.section { color: var(--accent); font-weight: 600; margin-top: 8px; }
+  nav.sidebar a.sub { padding-left: 36px; font-size: 12.5px; }
+  /* Content */
+  main {
+    flex: 1;
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 48px 56px 120px;
+    min-width: 0;
+  }
+  header.hero {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 28px;
+    margin-bottom: 36px;
+  }
+  header.hero h1 { font-size: 34px; margin: 0 0 8px; color: #fff; letter-spacing: -0.5px; }
+  header.hero p.lead { font-size: 16px; color: var(--text-dim); margin: 0; }
+  .pills { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .pill {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 4px 13px;
+    font-size: 12px;
+    color: var(--accent2);
+  }
+  h2 {
+    font-size: 26px;
+    color: #fff;
+    margin: 56px 0 6px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    letter-spacing: -0.3px;
+  }
+  h2 .num { color: var(--accent); font-weight: 700; margin-right: 10px; }
+  h3 { font-size: 19px; color: #fff; margin: 32px 0 10px; }
+  h4 { font-size: 15px; color: var(--accent3); margin: 22px 0 8px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; }
+  p { margin: 10px 0; }
+  a { color: var(--accent); }
+  code {
+    background: var(--code-bg);
+    padding: 2px 6px;
+    border-radius: 5px;
+    font-family: "SF Mono", "JetBrains Mono", Consolas, monospace;
+    font-size: 13px;
+    color: var(--accent2);
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    overflow-x: auto;
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  pre code { background: none; padding: 0; color: var(--text); font-size: 13px; }
+  .c-key { color: var(--pink); }
+  .c-str { color: var(--accent2); }
+  .c-com { color: var(--text-dim); font-style: italic; }
+  .c-fn { color: var(--accent3); }
+  .c-path { color: var(--accent); }
+  /* Cards */
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 22px;
+    margin: 16px 0;
+  }
+  .card h3 { margin-top: 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px,1fr)); gap: 14px; margin: 18px 0; }
+  .mcard {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .mcard .name { color: var(--accent); font-weight: 600; font-size: 14px; font-family: monospace; }
+  .mcard .desc { color: var(--text-dim); font-size: 12.5px; margin-top: 5px; }
+  /* Table */
+  table { border-collapse: collapse; width: 100%; margin: 16px 0; font-size: 13.5px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--accent); font-weight: 600; background: var(--bg-alt); }
+  td code { font-size: 12px; }
+  tr:hover td { background: rgba(88,166,255,0.03); }
+  /* Tree */
+  .tree { font-family: "SF Mono", Consolas, monospace; font-size: 13px; line-height: 1.75; white-space: pre; }
+  .tree .dir { color: var(--accent); font-weight: 600; }
+  .tree .file { color: var(--text); }
+  .tree .cmt { color: var(--text-dim); }
+  /* Callout */
+  .note {
+    border-left: 3px solid var(--accent);
+    background: rgba(88,166,255,0.06);
+    padding: 12px 18px;
+    margin: 18px 0;
+    border-radius: 0 8px 8px 0;
+  }
+  .note.warn { border-color: var(--warn); background: rgba(240,136,62,0.07); }
+  .note.why { border-color: var(--accent2); background: rgba(126,231,135,0.05); }
+  .note strong { color: #fff; }
+  .mermaid { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 22px; margin: 20px 0; text-align: center; }
+  .badge { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 12px; border: 1px solid var(--border); color: var(--text-dim); margin-left: 6px; }
+  .fileref { font-family: monospace; font-size: 12px; color: var(--accent); }
+  ul.clean { list-style: none; padding-left: 0; }
+  ul.clean li { padding: 4px 0 4px 22px; position: relative; }
+  ul.clean li::before { content: "▸"; color: var(--accent); position: absolute; left: 0; }
+  .step { display: flex; gap: 16px; margin: 14px 0; align-items: flex-start; }
+  .step .n {
+    flex-shrink: 0; width: 30px; height: 30px; border-radius: 50%;
+    background: var(--accent); color: #04111f; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; font-size: 14px;
+  }
+  .step .body { flex: 1; }
+  .step .body b { color: #fff; }
+  footer { color: var(--text-dim); font-size: 12px; border-top: 1px solid var(--border); margin-top: 60px; padding-top: 20px; }
+</style>
+</head>
+<body>
+<div class="layout">
+  <nav class="sidebar">
+    <h1>Chatbot SaaS</h1>
+    <span class="tag">Technical Documentation</span>
+    <a href="#overview" class="section">Overview</a>
+    <a href="#structure" class="section">1 · Directory Structure</a>
+    <a href="#modules" class="section">2 · Module List</a>
+    <a href="#orchestrator" class="section">3 · Orchestrator Deep Dive</a>
+    <a href="#flow" class="section">4 · Data Flow</a>
+    <a href="#highlights" class="section">5 · Tech Highlights</a>
+    <a href="#code" class="section">6 · Code Structure</a>
+    <a href="#models" class="sub">Prisma Models</a>
+    <a href="#services" class="sub">Services & Controllers</a>
+    <a href="#guards" class="sub">Guards & Middleware</a>
+  </nav>
+
+  <main>
+    <header class="hero" id="overview">
+      <h1>Chatbot AI SaaS — Technical Documentation</h1>
+      <p class="lead">Multi-tenant chatbot: <b>Zalo OA → Chatwoot → Orchestrator (RAG + Ticket) → Jira</b>, với dashboard web nội bộ và tối ưu tiếng Việt.</p>
+      <div class="pills">
+        <span class="pill">NestJS 10</span>
+        <span class="pill">Prisma 5</span>
+        <span class="pill">PostgreSQL + pgvector</span>
+        <span class="pill">Bull / Redis</span>
+        <span class="pill">nestjs-cls (multi-tenant)</span>
+        <span class="pill">React + Vite + TanStack</span>
+        <span class="pill">shadcn/ui</span>
+      </div>
+    </header>
+
+    <div class="card">
+      <h3>TL;DR kiến trúc</h3>
+      <p>Khách nhắn tin trên <b>Zalo OA</b> → bridge đẩy vào <b>Chatwoot</b> → webhook persist message → <b>debounce buffer</b> (Redis + Bull) gom nhiều tin thành 1 batch → <b>Orchestrator tier-1</b> phân tách thành các "issue", match với <b>Problem Store</b> (dedup/reopen bằng vector similarity), tạo <b>Jira ticket</b> khi cần, sinh trả lời <b>RAG</b> cho từng issue, gộp lại và gửi (có gate). Nếu batch không có issue kỹ thuật → <b>Orchestrator tier-2 (LLM Router)</b> dùng function-calling (KB / ticket status / escalate / smalltalk).</p>
+    </div>
+
+    <!-- ============ 1. DIRECTORY STRUCTURE ============ -->
+    <h2 id="structure"><span class="num">1</span>Directory Structure</h2>
+    <p>Backend là một NestJS monorepo app tại <span class="fileref">apps/api/src/</span>. Mỗi domain là một feature-module riêng. Dưới đây là cây thư mục với mô tả 1 dòng cho từng file <code>.ts</code> quan trọng.</p>
+
+    <div class="tree"><span class="dir">apps/api/src/</span>
+├─ <span class="file">main.ts</span>                          <span class="cmt"># bootstrap: ValidationPipe, helmet, serve apps/web/dist + SPA fallback</span>
+├─ <span class="file">app.module.ts</span>                    <span class="cmt"># root module: wire 30 modules + 3 global guards + tenant middleware</span>
+├─ <span class="file">app.controller.ts</span>                <span class="cmt"># health/root endpoints</span>
+│
+├─ <span class="dir">common/</span>
+│   ├─ <span class="dir">middleware/</span>tenant-context.middleware.ts  <span class="cmt"># verify JWT → set org_id/user_id vào CLS</span>
+│   └─ <span class="dir">services/</span>prisma.service.ts          <span class="cmt"># PrismaClient + tenant scoping; prisma.module.ts</span>
+│
+├─ <span class="dir">orchestrator/</span>                    <span class="cmt"># ★ trái tim hệ thống (Phase 3/4)</span>
+│   ├─ <span class="file">orchestrator.module.ts</span>           <span class="cmt"># wire AiEngine + Problems + Jira + Chatwoot</span>
+│   ├─ <span class="file">orchestrator.controller.ts</span>       <span class="cmt"># trigger/replay endpoints</span>
+│   ├─ <span class="file">attachment.controller.ts</span>         <span class="cmt"># /attachments/:id/raw — re-host ảnh trên domain mình</span>
+│   ├─ <span class="file">orchestrator.aggregate.ts</span>        <span class="cmt"># gộp nhiều ReplyPart thành 1 câu trả lời</span>
+│   └─ <span class="dir">services/</span>
+│       ├─ <span class="file">orchestrator.service.ts</span>      <span class="cmt"># tier-1: segment → match → ticket → RAG → deliver</span>
+│       ├─ <span class="file">router-agent.service.ts</span>      <span class="cmt"># tier-2: LLM function-calling router (0-issue case)</span>
+│       ├─ <span class="file">ticket-agent.service.ts</span>      <span class="cmt"># tạo/reopen/comment Jira ticket (gated theo JIRA_DOMAIN)</span>
+│       ├─ <span class="file">image-agent.service.ts</span>       <span class="cmt"># vision/OCR ảnh lỗi, fallback chain nhiều provider</span>
+│       └─ <span class="file">orchestrator-trace.service.ts</span> <span class="cmt"># buffer trace in-memory cho realtime monitor</span>
+│
+├─ <span class="dir">ai-engine/</span>
+│   ├─ <span class="file">conversation-analyzer.service.ts</span> <span class="cmt"># Segmentation Agent — tách hội thoại thành issues (LLM)</span>
+│   ├─ <span class="file">chat.service.ts</span>                 <span class="cmt"># Retrieval+Response — RAG trả lời + confidence</span>
+│   ├─ <span class="file">mock-ai.service.ts</span>              <span class="cmt"># fallback offline / test</span>
+│   └─ <span class="file">chat.controller.ts</span>              <span class="cmt"># /chat endpoints (manual test)</span>
+│
+├─ <span class="dir">integrations/</span>
+│   ├─ <span class="dir">chatwoot/</span>
+│   │   ├─ <span class="file">chatwoot-webhook.controller.ts</span>  <span class="cmt"># nhận webhook (@Body() any — né strict pipe)</span>
+│   │   ├─ <span class="file">chatwoot-webhook.service.ts</span>     <span class="cmt"># normalize payload thật → persist → buffer</span>
+│   │   ├─ <span class="file">chatwoot-api.service.ts</span>         <span class="cmt"># gọi Chatwoot (sendMessage, addLabel...)</span>
+│   │   ├─ <span class="file">chatwoot-api-query.service.ts</span>   <span class="cmt"># query/list từ Chatwoot API</span>
+│   │   ├─ <span class="file">chatwoot-contact.service.ts</span>     <span class="cmt"># upsert contact</span>
+│   │   ├─ <span class="file">chatwoot-conversation.service.ts</span><span class="cmt"># upsert conversation</span>
+│   │   ├─ <span class="file">chatwoot-message.service.ts</span>     <span class="cmt"># persist message + attachments</span>
+│   │   ├─ <span class="file">chatwoot-inbox-system.service.ts</span><span class="cmt"># map inbox → hệ thống (COS/STM/SWM)</span>
+│   │   ├─ <span class="file">chatwoot-sync*.service.ts</span>       <span class="cmt"># đồng bộ lịch sử (full/incremental)</span>
+│   │   ├─ <span class="dir">services/</span>message-buffer.service.ts  <span class="cmt"># ★ debounce buffer (Redis LIST + Lua)</span>
+│   │   ├─ <span class="dir">processors/</span>message-buffer.processor.ts <span class="cmt"># flush buffer → enqueue ai-response</span>
+│   │   ├─ <span class="dir">guards/</span>chatwoot-signature.guard.ts   <span class="cmt"># verify HMAC webhook</span>
+│   │   └─ <span class="dir">controllers/</span>conversations|sla-metrics|sync-status
+│   ├─ <span class="dir">jira/</span>
+│   │   ├─ <span class="file">jira-api.service.ts</span>            <span class="cmt"># REST client tới Jira Cloud</span>
+│   │   ├─ <span class="file">jira-ticket.service.ts</span>         <span class="cmt"># create/update ticket + persist JiraTicket</span>
+│   │   ├─ <span class="file">jira-ticket-query.service.ts</span>   <span class="cmt"># list/filter tickets</span>
+│   │   ├─ <span class="file">jira-batch.service.ts</span>          <span class="cmt"># tạo ticket hàng loạt</span>
+│   │   ├─ <span class="file">jira-trigger.service.ts</span>        <span class="cmt"># rule engine quyết định khi nào tạo ticket</span>
+│   │   ├─ <span class="file">jira-trigger-config.service.ts</span> <span class="cmt"># cấu hình trigger theo org</span>
+│   │   ├─ <span class="file">jira-webhook.service.ts</span>        <span class="cmt"># nhận webhook Jira → đồng bộ status ngược</span>
+│   │   ├─ <span class="file">jira-field-mapper.ts</span>           <span class="cmt"># map field nội bộ → custom field Jira</span>
+│   │   ├─ <span class="dir">guards/</span>jira-signature.guard.ts
+│   │   └─ <span class="dir">controllers/</span>jira-ticket|batch|trigger|webhook
+│   └─ <span class="dir">zalo/</span>
+│       ├─ <span class="file">zalo-webhook.controller.ts</span>    <span class="cmt"># nhận webhook Zalo (ký trên RAW body)</span>
+│       ├─ <span class="file">zalo-chatwoot-bridge.service.ts</span><span class="cmt"># ★ bridge Zalo→Chatwoot (reuse contact/conv)</span>
+│       └─ <span class="file">zalo-token.service.ts</span>         <span class="cmt"># refresh OA access token</span>
+│
+├─ <span class="dir">modules/</span>                         <span class="cmt"># các domain feature-module (xem mục 2 & 6)</span>
+│   ├─ <span class="dir">auth/</span>            <span class="cmt"># JWT, refresh-token rotation, guards, decorators</span>
+│   ├─ <span class="dir">users/</span> <span class="dir">customers/</span> <span class="dir">departments/</span>
+│   ├─ <span class="dir">knowledge-base/</span> <span class="dir">rag/</span>      <span class="cmt"># KB CRUD + vector/hybrid search</span>
+│   ├─ <span class="dir">problems/</span>        <span class="cmt"># ★ Problem Store + ProblemMatch (dedup/reopen)</span>
+│   ├─ <span class="dir">sla-policies/</span> <span class="dir">sla-risk/</span> <span class="dir">escalations/</span> <span class="dir">asm-workload/</span>
+│   ├─ <span class="dir">analytics/</span> <span class="dir">notifications/</span> <span class="dir">health/</span>
+│
+├─ <span class="dir">queue/</span>
+│   ├─ <span class="file">queue.module.ts</span>                 <span class="cmt"># đăng ký Bull queues</span>
+│   ├─ <span class="file">queue-config.service.ts</span>         <span class="cmt"># Redis connection cho Bull</span>
+│   └─ <span class="dir">processors/</span>ai-message.processor.ts <span class="cmt"># ★ consume ai-response → orchestrator.process()</span>
+│
+├─ <span class="dir">scheduler/</span>                       <span class="cmt"># legacy 5-min ticket-scheduler (SCHEDULER_ENABLED)</span>
+├─ <span class="dir">monitoring/</span>                      <span class="cmt"># bull-board + prom metrics</span>
+└─ <span class="dir">admin/</span>                           <span class="cmt"># admin-only endpoints</span></div>
+
+    <!-- ============ 2. MODULES ============ -->
+    <h2 id="modules"><span class="num">2</span>Module List</h2>
+    <p><b>30 NestJS modules</b> được wire trong <span class="fileref">app.module.ts</span>. Nhóm theo vai trò:</p>
+
+    <h4>Infrastructure / Global</h4>
+    <div class="grid">
+      <div class="mcard"><div class="name">ConfigModule</div><div class="desc">env global, cache=true</div></div>
+      <div class="mcard"><div class="name">ClsModule</div><div class="desc">async context lưu org_id/user_id per request</div></div>
+      <div class="mcard"><div class="name">ThrottlerModule</div><div class="desc">rate limit (RATE_LIMIT_*)</div></div>
+      <div class="mcard"><div class="name">ScheduleModule</div><div class="desc">cron cho SLA checks / cleanup</div></div>
+      <div class="mcard"><div class="name">JwtModule</div><div class="desc">verify access token cho tenant middleware</div></div>
+      <div class="mcard"><div class="name">PrismaModule</div><div class="desc">PrismaClient + tenant scoping</div></div>
+      <div class="mcard"><div class="name">QueueModule</div><div class="desc">Bull queues (ai-response, message-buffer)</div></div>
+      <div class="mcard"><div class="name">BullBoardModule</div><div class="desc">UI giám sát queue</div></div>
+      <div class="mcard"><div class="name">MonitoringModule</div><div class="desc">prom-client metrics</div></div>
+      <div class="mcard"><div class="name">HealthModule</div><div class="desc">/health liveness/readiness</div></div>
+    </div>
+
+    <h4>Integrations</h4>
+    <div class="grid">
+      <div class="mcard"><div class="name">ZaloModule</div><div class="desc">webhook Zalo OA + bridge sang Chatwoot</div></div>
+      <div class="mcard"><div class="name">ChatwootModule</div><div class="desc">webhook/API/sync + message buffer</div></div>
+      <div class="mcard"><div class="name">JiraModule</div><div class="desc">tạo/đồng bộ ticket + trigger rule</div></div>
+    </div>
+
+    <h4>AI / Orchestration</h4>
+    <div class="grid">
+      <div class="mcard"><div class="name">OrchestratorModule</div><div class="desc">★ tier-1/tier-2 pipeline</div></div>
+      <div class="mcard"><div class="name">AiEngineModule</div><div class="desc">analyzer (segmentation) + chat (RAG)</div></div>
+      <div class="mcard"><div class="name">RagModule</div><div class="desc">vector + hybrid search, embedding</div></div>
+      <div class="mcard"><div class="name">KnowledgeBaseModule</div><div class="desc">KB CRUD + chunking</div></div>
+      <div class="mcard"><div class="name">ProblemsModule</div><div class="desc">★ Problem Store + ProblemMatch</div></div>
+    </div>
+
+    <h4>Business Domain</h4>
+    <div class="grid">
+      <div class="mcard"><div class="name">AuthModule</div><div class="desc">login, JWT, refresh rotation</div></div>
+      <div class="mcard"><div class="name">UsersModule</div><div class="desc">user CRUD + audit</div></div>
+      <div class="mcard"><div class="name">CustomersModule</div><div class="desc">khách hàng + ASM assignment + tier</div></div>
+      <div class="mcard"><div class="name">DepartmentsModule</div><div class="desc">phòng ban + KB scope</div></div>
+      <div class="mcard"><div class="name">SlaPoliciesModule</div><div class="desc">FRT/RT targets + alert config</div></div>
+      <div class="mcard"><div class="name">SlaRiskModule</div><div class="desc">tính rủi ro vi phạm SLA</div></div>
+      <div class="mcard"><div class="name">EscalationsModule</div><div class="desc">auto/manual escalation</div></div>
+      <div class="mcard"><div class="name">AsmWorkloadModule</div><div class="desc">tải công việc theo ASM</div></div>
+      <div class="mcard"><div class="name">AnalyticsModule</div><div class="desc">báo cáo ticket/SLA/AI + export</div></div>
+      <div class="mcard"><div class="name">NotificationsModule</div><div class="desc">in-app notification (SLA/escalation)</div></div>
+      <div class="mcard"><div class="name">SchedulerModule</div><div class="desc">legacy ticket-scheduler 5 phút</div></div>
+      <div class="mcard"><div class="name">AdminModule</div><div class="desc">admin-only ops</div></div>
+    </div>
+
+    <h4>Phụ thuộc giữa modules (rút gọn)</h4>
+    <div class="mermaid">
+flowchart LR
+  Zalo[ZaloModule] --> Chatwoot[ChatwootModule]
+  Chatwoot --> Queue[QueueModule]
+  Queue --> Orch[OrchestratorModule]
+  Orch --> AiEngine[AiEngineModule]
+  Orch --> Problems[ProblemsModule]
+  Orch --> Jira[JiraModule]
+  Orch --> Chatwoot
+  AiEngine --> Rag[RagModule]
+  AiEngine --> Chatwoot
+  Rag --> KB[KnowledgeBaseModule]
+  Problems --> Rag
+  Orch -.escalate.-> Escal[EscalationsModule]
+  Jira --> SlaRisk[SlaRiskModule]
+  SlaRisk --> Notif[NotificationsModule]
+  All[All modules] --> Prisma[PrismaModule]
+  All --> Cls[ClsModule]
+    </div>
+    <div class="note"><strong>Lưu ý cycle:</strong> <code>OrchestratorModule</code> được import bởi <code>QueueModule</code> (để <code>AiMessageProcessor</code> delegate sang nó), nên Orchestrator <b>không</b> import ngược QueueModule — tránh circular dependency.</div>
+
+    <!-- ============ 3. ORCHESTRATOR ============ -->
+    <h2 id="orchestrator"><span class="num">3</span>Orchestrator Deep Dive</h2>
+    <p>Orchestrator là kiến trúc <b>hybrid 2-tier</b>. Tier-1 deterministic chạy luôn; tier-2 LLM-router chỉ chạy khi tier-1 không tìm thấy issue kỹ thuật nào.</p>
+
+    <h3>Các Agent</h3>
+    <table>
+      <tr><th>Agent</th><th>File</th><th>Vai trò</th></tr>
+      <tr><td><b>Segmentation</b></td><td><code>ai-engine/conversation-analyzer.service.ts</code></td><td>Tách 1 batch tin nhắn thành danh sách <code>IssueData</code> (summary, system, category, priority, description). Chỉ chạy khi batch có tin của <code>contact</code>.</td></tr>
+      <tr><td><b>ProblemMatch</b></td><td><code>modules/problems/services/problem-match.service.ts</code></td><td>Quyết định <code>new</code> / <code>append</code> / <code>reopen</code> bằng vector similarity + reference codes. Trả về embedding để tái dùng.</td></tr>
+      <tr><td><b>Retrieval + Response</b></td><td><code>ai-engine/chat.service.ts</code> + <code>RagModule</code></td><td>RAG: hybrid search trên KB → sinh trả lời tiếng Việt + <code>confidence</code> (high/medium/low/no_match).</td></tr>
+      <tr><td><b>Ticket</b></td><td><code>orchestrator/services/ticket-agent.service.ts</code></td><td>Tạo / reopen / comment Jira ticket. No-op an toàn khi chưa cấu hình <code>JIRA_DOMAIN</code>.</td></tr>
+      <tr><td><b>Image (Vision)</b></td><td><code>orchestrator/services/image-agent.service.ts</code></td><td>OCR/mô tả ảnh lỗi khách gửi, fallback chain nhiều provider; re-host ảnh trên domain mình.</td></tr>
+      <tr><td><b>Router</b> <span class="badge">tier-2</span></td><td><code>orchestrator/services/router-agent.service.ts</code></td><td>LLM function-calling: chọn <code>answerFromKb</code> / <code>getTicketStatus</code> / <code>escalateToHuman</code> / <code>smalltalk</code>.</td></tr>
+    </table>
+
+    <h3>LLM Router (Tier-2) — chi tiết</h3>
+    <p>Chạy khi tier-1 segment ra <b>0 issue</b>. Dùng OpenAI-compatible function-calling (tái dùng provider của <code>LLM_PRIMARY</code>, override bằng <code>LLM_ROUTER</code>). Lặp tối đa <code>ORCHESTRATOR_MAX_ROUNDS</code> vòng; mỗi vòng có <code>Promise.race</code> timeout (<code>LLM_ROUTER_TIMEOUT_MS</code>).</p>
+    <pre><code><span class="c-com">// router-agent.service.ts — 4 tools</span>
+answerFromKb(query)      <span class="c-com">→ gọi ChatService.chat() (RAG)</span>
+getTicketStatus(ref?)    <span class="c-com">→ tra Problem store của khách (referenceCodes)</span>
+escalateToHuman(reason)  <span class="c-com">→ gắn nhãn needs-agent</span>
+smalltalk(reply)         <span class="c-com">→ trả lời xã giao trực tiếp</span></code></pre>
+    <div class="note"><strong>isEnabled():</strong> nếu không cấu hình LLM tool-calling, router tắt → orchestrator dùng fallback Phase-3 single-reply (<code>ChatService.chat</code>).</div>
+
+    <h3>Flow tổng thể của Orchestrator</h3>
+    <div class="mermaid">
+flowchart TD
+  A[OrchestratorService.process job] --> B[Load conversation + contact + customer]
+  B --> C[Lấy history: 15 tin gần nhất<br/>ORCH_CONTEXT_MESSAGES]
+  B --> D[Lấy batch: chỉ tin vừa flush]
+  D --> E[buildSourceContext:<br/>re-host ảnh + vision OCR]
+  D --> F{batch có tin contact?}
+  F -- có --> G[Segmentation Agent<br/>analyzeConversation]
+  F -- không --> H[issues = 0]
+  G --> I{issues.length}
+  I -- "&gt; 0" --> J[for each issue: handleIssue]
+  I -- "= 0" --> K{Router enabled?}
+  K -- có --> L[Tier-2 Router<br/>function-calling]
+  K -- không --> M[Fallback ChatService.chat]
+  J --> N[ProblemMatch.resolve<br/>new/append/reopen]
+  N --> O[TicketAgent: create/comment/reopen Jira]
+  O --> P[ProblemStore: create/recordOccurrence/markReopened]
+  P --> Q[ChatService.chat → reply + confidence]
+  Q --> R[aggregateReply]
+  L --> S[deliver]
+  M --> S
+  R --> S
+  S --> T{auto-reply ON &amp;&amp;<br/>confidence ≥ threshold?}
+  T -- có --> U[Gửi reply qua Chatwoot]
+  T -- không --> V[Gắn nhãn needs-agent<br/>escalate]
+  U --> W[updateMetrics + recordTrace]
+  V --> W
+    </div>
+
+    <h3>Quyết định ProblemMatch</h3>
+    <table>
+      <tr><th>Action</th><th>Khi nào</th><th>Side-effect</th></tr>
+      <tr><td><code>new</code></td><td>Không match problem cũ</td><td>Tạo Jira ticket + tạo Problem (lưu embedding) + link ticket</td></tr>
+      <tr><td><code>append</code></td><td>Match problem đang mở</td><td><code>recordOccurrence()</code> + comment vào ticket "Khách nhắc lại"</td></tr>
+      <tr><td><code>reopen</code></td><td>Match problem đã resolved/closed</td><td><code>markReopened()</code> + reopen ticket Jira</td></tr>
+    </table>
+
+    <!-- ============ 4. DATA FLOW ============ -->
+    <h2 id="flow"><span class="num">4</span>Data Flow</h2>
+    <p>End-to-end từ tin nhắn khách tới Jira ticket + trả lời.</p>
+
+    <div class="mermaid">
+sequenceDiagram
+  participant Z as Zalo OA
+  participant B as Zalo Bridge
+  participant CW as Chatwoot
+  participant WH as Chatwoot Webhook
+  participant BUF as MessageBuffer (Redis)
+  participant Q as Bull (ai-response)
+  participant O as Orchestrator
+  participant J as Jira
+  Z->>B: webhook (ký RAW body)
+  B->>CW: reuse contact/conversation, push message
+  CW->>WH: webhook event
+  WH->>WH: normalize + persist ChatwootMessage
+  WH->>BUF: addMessage (RPUSH + schedule flush)
+  Note over BUF: debounce 20s / maxWait 60s / maxMsgs 15
+  BUF->>Q: flush → 1 batched process-message
+  Q->>O: orchestrator.process(batch)
+  O->>O: segment → match → RAG
+  O->>J: createTicket (nếu action=new)
+  O->>CW: sendMessage (gated) hoặc addLabel needs-agent
+    </div>
+
+    <h3>Step-by-step (kèm code reference)</h3>
+    <div class="step"><div class="n">1</div><div class="body"><b>Zalo → Bridge.</b> <code>zalo-webhook.controller.ts</code> verify chữ ký trên <code>req.rawBody</code>. <code>zalo-chatwoot-bridge.service.ts</code> tái dùng contact/conversation (tìm theo identifier) — <b>không</b> POST tạo mới mỗi tin (tránh phá gom cụm).</div></div>
+    <div class="step"><div class="n">2</div><div class="body"><b>Chatwoot webhook.</b> <code>chatwoot-webhook.controller.ts</code> nhận <code>@Body() any</code> (né strict ValidationPipe). <code>chatwoot-webhook.service.ts → normalizeChatwootPayload</code>: <code>inbox_id</code> ở <code>conversation.inbox_id</code>, contact ở <code>conversation.meta.sender</code>, message ở top-level.</div></div>
+    <div class="step"><div class="n">3</div><div class="body"><b>Persist + buffer.</b> Message lưu thành <code>ChatwootMessage</code> (+ <code>Attachment</code>). Sau đó <code>MessageBufferService.addMessage()</code> (<span class="fileref">message-buffer.service.ts:97</span>) RPUSH vào Redis LIST (Lua atomic) và schedule một delayed Bull job <code>flush-conversation</code>.</div></div>
+    <div class="step"><div class="n">4</div><div class="body"><b>Flush.</b> <code>message-buffer.processor.ts</code> chạy khi buffer "ready" (quiet ≥ debounce, hoặc waited ≥ maxWait, hoặc count ≥ maxMsgs). Drain atomic (LRANGE+DEL trong Lua) → enqueue <b>một</b> job <code>process-message</code> chứa <code>messageIds[]</code> lên queue <code>ai-response</code> (timeout 120s, attempts 3).</div></div>
+    <div class="step"><div class="n">5</div><div class="body"><b>Orchestrate.</b> <code>ai-message.processor.ts</code> delegate sang <code>orchestrator.process()</code>. Segment <b>chỉ batch vừa flush</b> (không re-extract issue đã xử lý ở batch trước → tránh duplicate Problem/ticket).</div></div>
+    <div class="step"><div class="n">6</div><div class="body"><b>Vision.</b> <code>buildSourceContext()</code> (<span class="fileref">orchestrator.service.ts:415</span>): với mỗi ảnh đính kèm → tải, re-host (<code>Attachment.fileData</code>) trên <code>/api/v1/attachments/:id/raw</code>, OCR bằng <code>ImageAgentService.describe()</code>, nhúng link + text vào mô tả ticket.</div></div>
+    <div class="step"><div class="n">7</div><div class="body"><b>Match + Ticket + Reply.</b> Mỗi issue: <code>ProblemMatch.resolve()</code> → <code>TicketAgent</code> (Jira) → <code>ProblemStore</code> → <code>ChatService.chat()</code> (RAG). Gộp bằng <code>aggregateReply()</code>.</div></div>
+    <div class="step"><div class="n">8</div><div class="body"><b>Deliver (gated).</b> <code>deliver()</code> (<span class="fileref">orchestrator.service.ts:325</span>): nếu <code>AI_AUTO_REPLY_ENABLED</code> & <code>minConfidence ≥ AI_CONFIDENCE_THRESHOLD</code> → gửi qua Chatwoot; ngược lại gắn nhãn <code>needs-agent</code>. Gửi Chatwoot là <b>best-effort</b> (lỗi không throw, tránh retry job → nhân đôi side-effect).</div></div>
+
+    <!-- ============ 5. TECH HIGHLIGHTS ============ -->
+    <h2 id="highlights"><span class="num">5</span>Tech Highlights</h2>
+
+    <div class="card">
+      <h3>① Hybrid Orchestrator — tại sao 2 tier?</h3>
+      <p><b>Tier-1 (deterministic)</b> chuyên xử lý vấn đề kỹ thuật cần ticket: ổn định, có thể audit, không "ảo" hành động. Nhưng nó kém với câu hỏi mở/xã giao/tra cứu. <b>Tier-2 (LLM router)</b> chỉ kích hoạt khi tier-1 ra 0 issue — dùng sức mạnh suy luận của LLM (function-calling) cho phần "đuôi dài" mà không để LLM tự ý tạo ticket. Tách bạch ⇒ phần đắt/rủi ro (tạo ticket) luôn đi qua luật cứng; phần linh hoạt (chat) dùng LLM.</p>
+    </div>
+
+    <div class="card">
+      <h3>② Debounce Buffer — tại sao cần?</h3>
+      <p>Khách thường nhắn <b>nhiều tin liên tiếp</b> ("anh ơi", "lỗi này", [ảnh], "giúp em với"). Nếu xử lý từng tin → segment sai, tạo nhiều ticket trùng, trả lời rời rạc. Buffer gom các tin trong cửa sổ <code>debounce 20s</code> (reset mỗi tin mới), trần cứng <code>maxWait 60s</code> / <code>maxMsgs 15</code>, thành <b>một batch</b>.</p>
+      <div class="note why"><strong>Vì sao Redis LIST + Bull thay vì setTimeout?</strong> Redis LIST là source-of-truth, delayed Bull job chỉ là "wakeup" re-validate buffer. Stale wakeup tự reschedule → không mất tin, và buffer <b>sống sót qua restart app</b> (khác in-process timer). Append/drain đều atomic bằng Lua.</div>
+    </div>
+
+    <div class="card">
+      <h3>③ Problem Store — tại sao không ghi thẳng Jira?</h3>
+      <p>Một "vấn đề" của khách có thể tái diễn nhiều lần qua nhiều hội thoại. Nếu mỗi lần đều tạo ticket mới → Jira ngập ticket trùng. <b>Problem Store</b> là lớp dedup trung gian: mỗi Problem giữ <code>embedding</code> + <code>referenceCodes</code>, dùng vector similarity (HNSW) để quyết định <code>new/append/reopen</code>. Chỉ <code>new</code> mới sinh ticket Jira; <code>append</code> = comment, <code>reopen</code> = mở lại ticket cũ. Đồng thời cho phép trả lời "đơn của bạn tới đâu rồi" mà không cần query Jira.</p>
+    </div>
+
+    <div class="card">
+      <h3>④ Multi-tenant — CLS + RLS</h3>
+      <p><b>nestjs-cls</b> tạo async-context cho mỗi request; <code>TenantContextMiddleware</code> verify JWT rồi nạp <code>org_id</code>/<code>user_id</code> vào CLS <b>trước mọi truy vấn DB</b>. Mọi model đều có <code>organizationId</code> + index, và Postgres <b>RLS policies</b> (<code>scripts/create-rls-policies.sql</code>) chặn rò rỉ chéo tenant ở tầng DB — phòng thủ 2 lớp.</p>
+    </div>
+
+    <div class="card">
+      <h3>⑤ Vector Search — pgvector 768d</h3>
+      <p>Embedding 768 chiều (model <code>nomic-embed-text</code>) lưu ở cột <code>vector(768)</code> trên <code>knowledge_chunks</code>, <code>problems</code>, <code>learned_responses</code>, <code>knowledge_base</code>. Index HNSW (<code>setup-vector-indexes.sql</code>). RAG dùng <b>hybrid search</b> (vector + full-text). Embedding theo tác vụ cần prefix nomic (<code>search_query:</code> / <code>search_document:</code>) — bật bằng <code>OLLAMA_EMBED_PREFIX</code>.</p>
+      <div class="note warn"><strong>Gotcha:</strong> cột <code>Unsupported("vector(768)")</code> → Prisma typed-create <b>bỏ</b> field <code>embedding</code>. Phải insert row rồi <code>UPDATE ... = $1::vector</code> bằng raw SQL (xem <code>KnowledgeChunkService.createMany</code>, <code>ProblemStoreService</code>). Đổi prefix ⇒ phải re-embed toàn bộ (<code>scripts/reembed-all.ts</code>).</div>
+    </div>
+
+    <!-- ============ 6. CODE STRUCTURE ============ -->
+    <h2 id="code"><span class="num">6</span>Code Structure</h2>
+
+    <h3 id="models">Prisma Models <span class="badge">26 models</span></h3>
+    <p>Định nghĩa tại <span class="fileref">apps/api/prisma/schema.prisma</span>. Tất cả model nghiệp vụ đều scope theo <code>organizationId</code>.</p>
+    <table>
+      <tr><th>Nhóm</th><th>Models</th></tr>
+      <tr><td><b>Tenant</b></td><td><code>Organization</code>, <code>Department</code>, <code>User</code>, <code>RefreshToken</code></td></tr>
+      <tr><td><b>Customer</b></td><td><code>Customer</code> (tier, isVip, asmId)</td></tr>
+      <tr><td><b>Knowledge / RAG</b></td><td><code>KnowledgeBase</code>, <code>KnowledgeChunk</code> (vector 768), <code>LearnedResponse</code> (vector 768), <code>NotionSyncLog</code></td></tr>
+      <tr><td><b>Conversation (legacy)</b></td><td><code>Conversation</code>, <code>Message</code></td></tr>
+      <tr><td><b>Chatwoot</b></td><td><code>ChatwootContact</code>, <code>ChatwootConversation</code>, <code>ChatwootMessage</code>, <code>Attachment</code> (fileData Bytes), <code>SyncExecution</code></td></tr>
+      <tr><td><b>Jira / Ticket</b></td><td><code>JiraTicket</code> (module/category/SLA risk/pause), <code>SlaPause</code></td></tr>
+      <tr><td><b>SLA</b></td><td><code>SlaPolicy</code> (FRT/RT targets + alertConfig), <code>SlaTracking</code></td></tr>
+      <tr><td><b>Problem Store</b></td><td><code>Problem</code> (vector 768, referenceCodes, occurrence/reopen count)</td></tr>
+      <tr><td><b>Escalation / Notif</b></td><td><code>Escalation</code>, <code>Notification</code></td></tr>
+      <tr><td><b>Audit / Logs</b></td><td><code>AuditLog</code>, <code>AiRequestLog</code>, <code>KbQueryLog</code></td></tr>
+    </table>
+
+    <div class="note"><strong>Quan hệ chính:</strong> <code>Organization</code> 1—N mọi thứ · <code>Customer.asmId → User</code> · <code>ChatwootConversation → ChatwootContact → Customer</code> · <code>Problem.ticketId → JiraTicket</code> (link sau dedup) · <code>JiraTicket ⟷ Escalation/SlaPause/Problem</code>.</div>
+
+    <h3 id="services">Key Services & Controllers</h3>
+    <h4>Services trọng tâm</h4>
+    <table>
+      <tr><th>Service</th><th>Trách nhiệm</th></tr>
+      <tr><td><code>OrchestratorService</code></td><td>Pipeline tier-1: process → handleIssue → deliver; updateMetrics + trace.</td></tr>
+      <tr><td><code>RouterAgentService</code></td><td>Tier-2 LLM function-calling router (4 tools).</td></tr>
+      <tr><td><code>TicketAgentService</code></td><td>create/reopen/comment Jira; build DTO (project map, custom fields cho project AM).</td></tr>
+      <tr><td><code>ImageAgentService</code></td><td>fetchImage + describe (vision chain: gemini/groq/zai/kimi...).</td></tr>
+      <tr><td><code>ConversationAnalyzerService</code></td><td>Segmentation: hội thoại → issues (LLM).</td></tr>
+      <tr><td><code>ChatService</code></td><td>RAG reply + confidence.</td></tr>
+      <tr><td><code>ProblemMatchService</code> / <code>ProblemStoreService</code></td><td>Dedup/reopen + persist Problem (raw SQL cho embedding).</td></tr>
+      <tr><td><code>MessageBufferService</code></td><td>Debounce buffer (Redis Lua atomic add/drain).</td></tr>
+      <tr><td><code>ChatwootApiService</code> / <code>ChatwootWebhookService</code></td><td>Gọi Chatwoot + normalize payload thật.</td></tr>
+      <tr><td><code>ZaloChatwootBridgeService</code></td><td>Bridge Zalo → Chatwoot, reuse contact/conv.</td></tr>
+    </table>
+
+    <h4>Controllers tiêu biểu</h4>
+    <ul class="clean">
+      <li><code>chatwoot-webhook.controller.ts</code> — nhận event Chatwoot (<code>@Body() any</code>)</li>
+      <li><code>zalo-webhook.controller.ts</code> — nhận event Zalo (verify RAW-body signature)</li>
+      <li><code>jira-webhook.controller.ts</code> — đồng bộ status Jira ngược về DB</li>
+      <li><code>orchestrator.controller.ts</code> / <code>attachment.controller.ts</code> — trigger/replay + serve ảnh re-host</li>
+      <li><code>analytics.controller.ts</code> / <code>sla-metrics.controller.ts</code> — dashboard số liệu</li>
+      <li><code>auth</code>, <code>users</code>, <code>customers</code>, <code>knowledge-base</code>, <code>rag</code>, <code>sla-risk</code>, <code>escalations</code>... — CRUD domain</li>
+    </ul>
+
+    <h3 id="guards">Guards & Middleware</h3>
+    <table>
+      <tr><th>Loại</th><th>Tên</th><th>Vai trò</th></tr>
+      <tr><td>Middleware</td><td><code>TenantContextMiddleware</code></td><td>Áp cho <code>*</code>; verify JWT → nạp org_id/user_id vào CLS <b>trước</b> mọi query.</td></tr>
+      <tr><td>Global Guard</td><td><code>JwtAuthGuard</code></td><td>APP_GUARD #1: xác thực access token, set <code>req.user</code>. Bỏ qua route <code>@Public()</code>.</td></tr>
+      <tr><td>Global Guard</td><td><code>RolesGuard</code></td><td>APP_GUARD #2: enforce <code>@Roles()</code> (no-op nếu không có metadata).</td></tr>
+      <tr><td>Global Guard</td><td><code>ThrottlerGuard</code></td><td>APP_GUARD #3: rate limit toàn cục.</td></tr>
+      <tr><td>Route Guard</td><td><code>ChatwootSignatureGuard</code></td><td>Verify HMAC webhook Chatwoot.</td></tr>
+      <tr><td>Route Guard</td><td><code>JiraSignatureGuard</code></td><td>Verify chữ ký webhook Jira.</td></tr>
+    </table>
+
+    <div class="note"><strong>Thứ tự thực thi:</strong> TenantContextMiddleware → JwtAuthGuard → RolesGuard → ThrottlerGuard → (route guard nếu có) → Controller. Decorators hỗ trợ: <code>@Public()</code>, <code>@Roles()</code>, <code>@CurrentUser()</code>.</div>
+
+    <footer>
+      Sinh tự động từ source — <code>apps/api/src</code> &amp; <code>prisma/schema.prisma</code>. Stack: NestJS 10 · Prisma 5 · PostgreSQL/pgvector · Bull/Redis · React/Vite/TanStack.<br/>
+      Tham khảo thêm: <code>docs/REVIEW-PRD.md</code>, <code>docs/agent-orchestrator-design.md</code>, <code>docs/system-architecture.md</code>.
+    </footer>
+  </main>
+</div>
+
+<script>
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: 'dark',
+    themeVariables: {
+      background: '#11161d',
+      primaryColor: '#161b22',
+      primaryBorderColor: '#30495f',
+      primaryTextColor: '#c9d1d9',
+      lineColor: '#58a6ff',
+      fontSize: '13px'
+    },
+    flowchart: { curve: 'basis', useMaxWidth: true },
+    sequence: { useMaxWidth: true }
+  });
+</script>
+</body>
+</html>

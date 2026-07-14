@@ -1,0 +1,291 @@
+<title>SLA Setup — UI/UX Mockup</title>
+<style>
+  :root{
+    --bg:#f6f7fb; --card:#fff; --border:#e6e8ef; --muted:#6b7280; --fg:#111827;
+    --green:#22c55e; --amber:#f59e0b; --red:#ef4444; --blue:#3b82f6;
+    --brand:#1e3a8a; --brand2:#2563eb; --shadow:0 1px 2px rgba(16,24,40,.06),0 4px 16px rgba(16,24,40,.06);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg);-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1120px;margin:0 auto;padding:24px 20px 64px}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:800;color:var(--brand);font-size:18px;letter-spacing:-.3px}
+  .brand .logo{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,var(--brand),var(--brand2));display:grid;place-items:center;color:#fff;font-weight:900}
+  .right{display:flex;align-items:center;gap:14px}
+  /* bell */
+  .bell{position:relative;cursor:pointer}
+  .bell svg{display:block}
+  .bell .dot{position:absolute;top:-4px;right:-4px;background:var(--red);color:#fff;font-size:10px;font-weight:700;min-width:16px;height:16px;border-radius:9px;display:grid;place-items:center;padding:0 4px;border:2px solid var(--bg)}
+  .avatar{width:32px;height:32px;border-radius:50%;background:#dbe4ff;display:grid;place-items:center;font-weight:700;color:var(--brand2);font-size:13px}
+  .popover{position:absolute;right:0;top:34px;width:340px;background:var(--card);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;z-index:20}
+  .popover h4{margin:0;padding:12px 14px;font-size:13px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border)}
+  .popover .link{color:var(--brand2);font-weight:600;font-size:12px;cursor:pointer}
+  .notif{display:flex;gap:10px;padding:11px 14px;border-bottom:1px solid var(--border);cursor:pointer}
+  .notif:hover{background:#f8fafc}
+  .notif .ic{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;flex:none;font-size:15px}
+  .notif .t{font-size:12.5px;font-weight:600;line-height:1.3}
+  .notif .s{font-size:11.5px;color:var(--muted);margin-top:2px}
+  .notif .time{font-size:10.5px;color:#9ca3af;margin-top:3px}
+  .unread{background:#eff6ff}
+
+  h1{font-size:22px;margin:0 0 2px;letter-spacing:-.4px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 18px}
+  /* tabs */
+  .tabs{display:flex;gap:4px;background:#eef0f6;padding:4px;border-radius:11px;width:fit-content;margin-bottom:18px}
+  .tab{padding:7px 16px;font-size:13px;font-weight:600;color:var(--muted);border-radius:8px;cursor:pointer}
+  .tab.active{background:#fff;color:var(--fg);box-shadow:var(--shadow)}
+  /* policy header bar */
+  .polbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+  .select{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:8px 12px;font-size:13px;font-weight:600;box-shadow:var(--shadow)}
+  .badge-def{font-size:11px;font-weight:700;color:#047857;background:#d1fae5;padding:2px 8px;border-radius:20px}
+  .btn{border:1px solid var(--border);background:#fff;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:var(--shadow)}
+  .btn.primary{background:var(--brand2);color:#fff;border-color:var(--brand2)}
+  .btn.ghost{box-shadow:none;background:transparent;border-color:transparent;color:var(--muted)}
+
+  .grid{display:grid;grid-template-columns:1.15fr .85fr;gap:16px}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+  .card h3{margin:0;padding:14px 16px 10px;font-size:13.5px;display:flex;align-items:center;gap:8px}
+  .card .num{width:20px;height:20px;border-radius:6px;background:#eef2ff;color:var(--brand2);font-size:12px;font-weight:800;display:grid;place-items:center}
+  .card .bd{padding:0 16px 16px}
+  .stack{display:flex;flex-direction:column;gap:16px}
+
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;color:var(--muted);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;padding:6px 6px}
+  td{padding:6px 6px;border-top:1px solid var(--border)}
+  .prio{display:inline-flex;align-items:center;gap:7px;font-weight:600}
+  .pd{width:9px;height:9px;border-radius:50%}
+  .inp{width:64px;border:1px solid var(--border);border-radius:8px;padding:6px 8px;font-size:13px;text-align:center;font-variant-numeric:tabular-nums}
+  .inp.err{border-color:var(--red);background:#fef2f2}
+
+  /* threshold rows */
+  .trow{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--border)}
+  .trow:first-child{border-top:none}
+  .trow .name{width:96px;font-weight:600;font-size:12.5px;display:flex;align-items:center;gap:7px}
+  .seg{display:flex;background:#eef0f6;border-radius:8px;padding:2px}
+  .seg span{font-size:11px;font-weight:700;padding:4px 9px;border-radius:6px;color:var(--muted);cursor:pointer}
+  .seg span.on{background:#fff;color:var(--fg);box-shadow:var(--shadow)}
+  .range{flex:1;height:6px;border-radius:6px;background:linear-gradient(90deg,var(--green),var(--amber),var(--red));position:relative}
+  .range .knob{position:absolute;top:50%;width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid var(--brand2);transform:translate(-50%,-50%);box-shadow:var(--shadow)}
+  .val{width:48px;text-align:right;font-weight:700;font-size:12.5px;font-variant-numeric:tabular-nums}
+
+  /* state editor */
+  .srow{display:flex;align-items:center;gap:10px;padding:8px 0}
+  .srow .sw{width:11px;height:11px;border-radius:50%}
+  .srow input.lbl{flex:1;border:1px solid var(--border);border-radius:8px;padding:6px 9px;font-size:13px}
+  .swatch{width:30px;height:30px;border-radius:8px;border:1px solid var(--border);cursor:pointer}
+  .hex{font-size:11.5px;color:var(--muted);width:62px;font-variant-numeric:tabular-nums}
+
+  /* preview */
+  .gauge-wrap{display:flex;flex-direction:column;align-items:center;padding:6px 0 2px}
+  .stlabel{font-weight:800;font-size:15px;margin-top:-6px}
+  .stsub{font-size:12px;color:var(--muted);margin-top:2px}
+  .timeline{margin:16px 4px 4px;height:10px;border-radius:8px;background:linear-gradient(90deg,var(--green) 0 60%,var(--amber) 60% 100%);position:relative}
+  .timeline .br{position:absolute;right:0;top:-3px;bottom:-3px;width:3px;background:var(--red);border-radius:2px}
+  .timeline .now{position:absolute;top:-7px;width:2px;height:24px;background:var(--fg)}
+  .timeline .now::after{content:"now";position:absolute;top:-15px;left:50%;transform:translateX(-50%);font-size:9px;font-weight:700;color:var(--fg)}
+  .tllabels{display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);margin:6px 4px 0}
+  .ctrl{display:flex;gap:8px;margin-top:14px}
+  .ctrl .select{flex:1;justify-content:space-between;padding:7px 11px;font-weight:600}
+
+  /* alert config */
+  .switchrow{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-top:1px solid var(--border)}
+  .switchrow:first-child{border-top:none}
+  .sw-l{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:600}
+  .toggle{width:38px;height:22px;border-radius:20px;background:#cbd5e1;position:relative;cursor:pointer;flex:none}
+  .toggle.on{background:var(--green)}
+  .toggle::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.15s;box-shadow:var(--shadow)}
+  .toggle.on::after{left:18px}
+  .toggle.off{background:#cbd5e1}
+  .chk{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--fg)}
+  .chk .box{width:16px;height:16px;border-radius:5px;background:var(--brand2);color:#fff;display:grid;place-items:center;font-size:11px}
+  .muted-pill{font-size:11px;color:var(--muted);background:#f1f5f9;padding:3px 9px;border-radius:20px;font-weight:600}
+
+  /* business hours */
+  .bh{display:flex;align-items:center;gap:10px;padding:7px 0;font-size:13px;border-top:1px solid var(--border)}
+  .bh:first-child{border-top:none}
+  .bh .day{width:42px;font-weight:600}
+  .bh .t{border:1px solid var(--border);border-radius:7px;padding:5px 8px;font-size:12.5px;width:74px;text-align:center;font-variant-numeric:tabular-nums}
+  .bh .off{color:#9ca3af;font-style:italic}
+
+  .savebar{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+  .note{font-size:11.5px;color:var(--muted);margin-top:10px;line-height:1.5}
+  .legend{display:flex;gap:14px;font-size:11.5px;color:var(--muted);margin-top:10px;flex-wrap:wrap}
+  .legend b{color:var(--fg)}
+</style>
+
+<div class="wrap">
+  <!-- top bar with notification bell -->
+  <div class="topbar">
+    <div class="brand"><span class="logo">S</span> Smartlog · TMS</div>
+    <div class="right">
+      <div class="bell">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#374151" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+        <span class="dot">3</span>
+        <!-- popover preview -->
+        <div class="popover">
+          <h4>Thông báo <span class="link">Đọc tất cả</span></h4>
+          <div class="notif unread">
+            <div class="ic" style="background:#fee2e2">🔴</div>
+            <div><div class="t">Ticket STMS-1042 đã vi phạm SLA</div><div class="s">Sai logic tính cước tuyến HN–HCM</div><div class="time">2 phút trước · Critical</div></div>
+          </div>
+          <div class="notif unread">
+            <div class="ic" style="background:#fef3c7">🟡</div>
+            <div><div class="t">Ticket STMS-1039 sắp vi phạm SLA</div><div class="s">Còn 38 phút · khách CP Logistics</div><div class="time">15 phút trước · High</div></div>
+          </div>
+          <div class="notif">
+            <div class="ic" style="background:#fef3c7">🟡</div>
+            <div><div class="t">Ticket STMS-1011 sắp vi phạm SLA</div><div class="s">Yêu cầu điều chỉnh master data</div><div class="time">1 giờ trước · Medium</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="avatar">LT</div>
+    </div>
+  </div>
+
+  <h1>Settings</h1>
+  <p class="sub">Cấu hình tổ chức, tự động hóa Jira, và <b>chính sách SLA</b>.</p>
+
+  <div class="tabs">
+    <div class="tab">Organization</div>
+    <div class="tab">Jira config</div>
+    <div class="tab active">SLA</div>
+    <div class="tab">Integrations</div>
+  </div>
+
+  <div class="polbar">
+    <div class="select">Chính sách: <b>Mặc định — TMS STD</b> <span class="badge-def">DEFAULT</span> ▾</div>
+    <button class="btn">＋ Tạo policy</button>
+    <button class="btn">Đặt mặc định</button>
+    <span style="flex:1"></span>
+    <span class="muted-pill">RLS theo organization · chỉ admin sửa</span>
+  </div>
+
+  <div class="grid">
+    <!-- LEFT COLUMN -->
+    <div class="stack">
+      <!-- 1. targets -->
+      <div class="card">
+        <h3><span class="num">1</span> Chỉ tiêu thời gian <span style="color:var(--muted);font-weight:500">(phút)</span></h3>
+        <div class="bd">
+          <table>
+            <tr><th>Mức ưu tiên</th><th>Phản hồi (FRT)</th><th>Giải quyết (RT)</th></tr>
+            <tr><td><span class="prio"><span class="pd" style="background:var(--red)"></span>Critical · Rất khẩn</span></td><td><input class="inp" value="5"></td><td><input class="inp" value="120"></td></tr>
+            <tr><td><span class="prio"><span class="pd" style="background:var(--amber)"></span>High · Khẩn cấp</span></td><td><input class="inp" value="15"></td><td><input class="inp" value="240"></td></tr>
+            <tr><td><span class="prio"><span class="pd" style="background:#eab308"></span>Medium · Bình thường</span></td><td><input class="inp" value="60"></td><td><input class="inp" value="1440"></td></tr>
+            <tr><td><span class="prio"><span class="pd" style="background:var(--green)"></span>Low · Thấp</span></td><td><input class="inp" value="240"></td><td><input class="inp" value="2880"></td></tr>
+          </table>
+          <p class="note">Mặc định theo Bảng 2 tài liệu SLA STM-STD. Validate realtime: FRT phải nhỏ hơn RT.</p>
+        </div>
+      </div>
+
+      <!-- 2. thresholds -->
+      <div class="card">
+        <h3><span class="num">2</span> Ngưỡng báo động <span style="color:var(--muted);font-weight:500">— theo từng mức ưu tiên</span></h3>
+        <div class="bd">
+          <div class="trow">
+            <div class="name"><span class="pd" style="background:var(--red)"></span>Critical</div>
+            <div class="seg"><span class="on">% budget</span><span>phút</span></div>
+            <div class="range"><div class="knob" style="left:50%"></div></div>
+            <div class="val">50%</div>
+          </div>
+          <div class="trow">
+            <div class="name"><span class="pd" style="background:var(--amber)"></span>High</div>
+            <div class="seg"><span class="on">% budget</span><span>phút</span></div>
+            <div class="range"><div class="knob" style="left:65%"></div></div>
+            <div class="val">65%</div>
+          </div>
+          <div class="trow">
+            <div class="name"><span class="pd" style="background:#eab308"></span>Medium</div>
+            <div class="seg"><span class="on">% budget</span><span>phút</span></div>
+            <div class="range"><div class="knob" style="left:75%"></div></div>
+            <div class="val">75%</div>
+          </div>
+          <div class="trow">
+            <div class="name"><span class="pd" style="background:var(--green)"></span>Low</div>
+            <div class="seg"><span>% budget</span><span class="on">phút</span></div>
+            <div class="range" style="background:#e5e7eb"><div class="knob" style="left:30%;border-color:#6b7280"></div></div>
+            <div class="val">≤120′</div>
+          </div>
+          <p class="note">Mỗi priority chọn chế độ <b>% ngân sách RT đã tiêu</b> hoặc <b>số phút còn lại</b>. Khi vượt ngưỡng → chuyển trạng thái <b>Sắp vi phạm</b>. (Thay cho ngưỡng cứng <code>&lt;120′</code> trong code cũ.)</p>
+        </div>
+      </div>
+
+      <!-- 5. business hours -->
+      <div class="card">
+        <h3><span class="num">5</span> Giờ hành chính <span style="color:var(--muted);font-weight:500">· Asia/Ho_Chi_Minh</span></h3>
+        <div class="bd">
+          <div class="bh"><span class="day">T2–T6</span><input class="t" value="08:30"><span>–</span><input class="t" value="18:00"><span style="flex:1"></span><div class="toggle on"></div></div>
+          <div class="bh"><span class="day">T7</span><input class="t" value="08:30"><span>–</span><input class="t" value="18:00"><span style="flex:1"></span><div class="toggle on"></div></div>
+          <div class="bh"><span class="day">CN</span><span class="off">Nghỉ</span><span style="flex:1"></span><div class="toggle off"></div></div>
+          <p class="note">Đúng tài liệu: 8h30–18h00, T2 đến T7. Critical có thể bật chế độ tính 24/7. Thêm ngày lễ → tính như ngoài giờ.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN -->
+    <div class="stack">
+      <!-- 4. live preview -->
+      <div class="card" style="border-color:#dbe4ff">
+        <h3><span class="num">4</span> Xem trước <span style="color:var(--muted);font-weight:500">· Live preview</span></h3>
+        <div class="bd">
+          <div class="gauge-wrap">
+            <svg width="190" height="108" viewBox="0 0 190 108">
+              <path d="M15 100 A80 80 0 0 1 175 100" fill="none" stroke="#eef0f6" stroke-width="16" stroke-linecap="round"/>
+              <path d="M15 100 A80 80 0 0 1 135 33" fill="none" stroke="var(--amber)" stroke-width="16" stroke-linecap="round"/>
+              <circle cx="135" cy="33" r="7" fill="#fff" stroke="var(--amber)" stroke-width="3"/>
+            </svg>
+            <div class="stlabel" style="color:var(--amber)">🟡 Sắp vi phạm</div>
+            <div class="stsub">Còn <b>38′</b> / ngân sách 240′ · đã tiêu 84%</div>
+          </div>
+          <div class="timeline"><span class="now" style="left:84%"></span><span class="br"></span></div>
+          <div class="tllabels"><span>Mở ticket</span><span>Ngưỡng 65%</span><span>Breach</span></div>
+          <div class="ctrl">
+            <div class="select">Priority: <b>High</b> ▾</div>
+            <div class="select">Mở: <b>3h12′ trước</b> ▾</div>
+          </div>
+          <p class="note">Gauge & timeline tính lại tức thì từ form (mirror <code>resolveState</code> backend). Đổi priority/thời điểm để mô phỏng.</p>
+        </div>
+      </div>
+
+      <!-- 3. state editor -->
+      <div class="card">
+        <h3><span class="num">3</span> Trạng thái <span style="color:var(--muted);font-weight:500">· nhãn &amp; màu</span></h3>
+        <div class="bd">
+          <div class="srow"><span class="sw" style="background:var(--green)"></span><input class="lbl" value="Đúng hạn"><div class="swatch" style="background:var(--green)"></div><span class="hex">#22c55e</span></div>
+          <div class="srow"><span class="sw" style="background:var(--amber)"></span><input class="lbl" value="Sắp vi phạm"><div class="swatch" style="background:var(--amber)"></div><span class="hex">#f59e0b</span></div>
+          <div class="srow"><span class="sw" style="background:var(--red)"></span><input class="lbl" value="Đã vi phạm"><div class="swatch" style="background:var(--red)"></div><span class="hex">#ef4444</span></div>
+          <p class="note">Màu này là nguồn duy nhất — đồng bộ sang SLA Risk Panel, badge ticket & biểu đồ.</p>
+        </div>
+      </div>
+
+      <!-- 6. alert channels -->
+      <div class="card">
+        <h3><span class="num">6</span> Cảnh báo khi vi phạm</h3>
+        <div class="bd">
+          <div class="switchrow"><div class="sw-l">🔔 In-app (chuông thông báo)</div><div class="toggle on"></div></div>
+          <div style="padding:10px 0 4px;display:flex;gap:14px;align-items:center">
+            <span style="font-size:12px;color:var(--muted);font-weight:600">Bắn khi:</span>
+            <span class="chk"><span class="box">✓</span> Sắp vi phạm</span>
+            <span class="chk"><span class="box">✓</span> Đã vi phạm</span>
+          </div>
+          <div class="switchrow"><div class="sw-l" style="color:var(--muted)">✉️ Email <span class="muted-pill">sẵn sàng</span></div><div class="toggle off"></div></div>
+          <div class="switchrow"><div class="sw-l" style="color:var(--muted)">💬 Slack <span class="muted-pill">sẵn sàng</span></div><div class="toggle off"></div></div>
+          <p class="note">In-app bật theo yêu cầu. Email/Slack dùng <code>AlertService</code> đã có — bật sau không cần đổi schema.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="savebar">
+    <button class="btn ghost">Hủy</button>
+    <button class="btn primary">💾 Lưu chính sách SLA</button>
+  </div>
+
+  <div class="legend">
+    <span><b>🟢 Đúng hạn</b> elapsed &lt; ngưỡng</span>
+    <span><b>🟡 Sắp vi phạm</b> vượt ngưỡng theo priority</span>
+    <span><b>🔴 Đã vi phạm</b> hết ngân sách RT</span>
+    <span>· Cron 10′ cập nhật &amp; bắn notification khi <b>đổi trạng thái</b></span>
+  </div>
+</div>

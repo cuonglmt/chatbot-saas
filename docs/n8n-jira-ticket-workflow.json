@@ -1,0 +1,1471 @@
+{
+  "name": "LOG TICKET JIRA",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## 1. Thông tin cơ bản\n**Project ID:** 10990 (AM)\n**Issue Type ID:** 108082 (Task)\n\n## 2. Team PIC - customfield_12492 - Dropdown\n* ASM_SWM: 13096\n* ASM_STM: 13097\n* ASM_SOM: 13098\n* ASM_HELIX: 130994\n\n\n## 3. Category - customfield_10998 - Dropdown\n* Lấy trong supabase\n\n## 4. Phân loại Ticket (NEW) - customfield_12360 - Dropdown\n* Lỗi hệ thống: 12997\n* Lỗi người dùng: 12998\n* Hướng dẫn thao tác: 12999\n* Yêu cầu tính năng: 13000\n\n\n## 5. Start date\n* ID: Customfield_10823\n* Định dạng: Date (YYYY-MM-DD)\n\n\n## 6. Due date\n* ID: duedate\n* Định dạng: Date (YYYY-MM-DD)\n\n\n## 7. Assignee\n* ID: assignee\n* Định dạng: Object (id)\n\n\n## 8. Thời gian khách raise\n* ID: customfield_12129\n* Định dạng: YYYY-MM-DDTHH:mm:ss.sssZ hoặc YYYY-MM-DDTHH:mm:ss+0700\n\n\n## 9. Thời gian nhận ticket\n* ID: customfield_12131\n* Định dạng: YYYY-MM-DDTHH:mm:ss.sssZ hoặc YYYY-MM-DDTHH:mm:ss+0700\n\n\n## 10. Thời gian xử lý xong\n* ID: customfield_12130\n* Định dạng: YYYY-MM-DDTHH:mm:ss.sssZ hoặc YYYY-MM-DDTHH:mm:ss+0700\n\n",
+        "height": 1120,
+        "width": 688
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -688,
+        -688
+      ],
+      "typeVersion": 1,
+      "id": "05891eac-285a-4a3f-938e-d13e0d184958",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        80,
+        -464
+      ],
+      "id": "67f26e47-a164-43c9-81a4-076865dfc52c",
+      "name": "15p"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Lấy toàn bộ items đầu vào (mỗi item là 1 message)\nconst items = $input.all(); // [{ json: {...} }, ...]\nconst messages = items.map(i => i.json);\n\n// 1. Group theo group_id\nconst groups = {};\nfor (const msg of messages) {\n  const gid = msg.group_id;\n  if (!groups[gid]) {\n    groups[gid] = [];\n  }\n  groups[gid].push(msg);\n}\n\n// 2. Với mỗi group, sort theo send_at và format text\nconst outputItems = [];\n\nfor (const [groupId, msgs] of Object.entries(groups)) {\n  // Sắp xếp theo send_at tăng dần\n  msgs.sort((a, b) => new Date(a.send_at) - new Date(b.send_at));\n\n  let text = ``;\n  for (const m of msgs) {\n    text += `[${m.send_at}] - [${m.sender_id}]: ${m.message}\\n`;\n  }\n\n  // Mỗi group_id là 1 item\n  outputItems.push({\n    json: {\n      group_id: groupId,\n      group_name: msgs[0]?.group_name || null,\n      conversation: text\n    },\n  });\n}\n\nreturn outputItems;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        496,
+        -464
+      ],
+      "id": "aca8e5e3-33c5-4a19-9227-77edd417d2ac",
+      "name": "Gộp cuộc trò chuyện"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "Tin nhắn từ Zalo OA",
+        "returnAll": true,
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "send_at",
+              "condition": "gt",
+              "keyValue": "={{ $now.minus(1, 'hour') }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        288,
+        -464
+      ],
+      "id": "76c8e3b6-5075-418b-9ea0-a2ab10f636a4",
+      "name": "Lấy tin nhắn",
+      "credentials": {
+        "supabaseApi": {
+          "id": "AJhYSoEU1tzos7Ut",
+          "name": "Supabase - Log Ticket Jira"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://gosmartlog.atlassian.net/rest/api/3/search/jql",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "authorization",
+              "value": "Basic eW91ci1lbWFpbEBzbWFydGxvZy52bjpZT1VSX0FQSV9UT0tFTg=="
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"jql\": \"project = \\\"AM\\\" AND created >= -2d ORDER BY created DESC\",\n  \"maxResults\": 50,\n  \"fields\": [\n    \"summary\",\n    \"created\",\n    \"customfield_12129\", \n    \"customfield_12131\"\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1872,
+        -480
+      ],
+      "id": "d1e55b7f-ddc8-464d-b499-3255b094c2f4",
+      "name": "Lấy ticket Jira 2 ngày gần đây",
+      "executeOnce": true,
+      "alwaysOutputData": true,
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "LDKEx7vZLIkzC4hA",
+          "name": "Jira - log ASM"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// items[0].json.issues là mảng issues từ Jira\nconst input = $input.first().json;\nconst issues = input.issues || [];\n\nconst output = issues.map(issue => {\n  return {\n    json: {\n      summary: issue.fields.summary,\n    },\n  };\n});\n\nreturn output;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2080,
+        -480
+      ],
+      "id": "e3d6e73c-6af2-4f37-b92a-0ae4b01f0792",
+      "name": "Lấy trường summary",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "output.list",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        1456,
+        -480
+      ],
+      "id": "a5b9143d-0eaa-4b7f-a331-ba5498b508a9",
+      "name": "Tách output",
+      "executeOnce": false
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "ten_group_zalo_oa",
+        "returnAll": true,
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "group_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.group_id }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        704,
+        -464
+      ],
+      "id": "5d79e6a0-c956-4a61-b5e7-53c00ada4e47",
+      "name": "Lấy tên group + id jira",
+      "credentials": {
+        "supabaseApi": {
+          "id": "pJ7eko4znHZWe2et",
+          "name": "Supabase - Zalo OA <-> Chatwoot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b9d9630f-f88e-49f5-a3f9-899f4e5506ca",
+              "leftValue": "={{ $json.id_jira }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        912,
+        -464
+      ],
+      "id": "ceb29240-9959-470c-ae7c-5f8308170635",
+      "name": "id_jira not null"
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"list\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"properties\": {\n          \"customer_name\": { \"type\": \"string\" },\n          \"customer_id_jira\": { \"type\": \"string\" },\n          \"pic_id_jira\": { \"type\": \"string\" },\n          \"issue\": { \"type\": \"string\" },\n          \"priority\": {\n            \"type\": \"string\",\n            \"enum\": [\"3\", \"2\"]\n          },\n          \"time_raise\": {\n            \"type\": \"string\",\n            \"format\": \"date-time\"\n          },\n          \"time_response\": {\n            \"type\": [\"string\", \"null\"],\n            \"format\": \"date-time\"\n          }\n        },\n        \"required\": [\n          \"customer_name\",\n          \"customer_id_jira\",\n          \"pic_id_jira\",\n          \"issue\",\n          \"priority\",\n          \"time_raise\",\n          \"time_response\"\n        ]\n      }\n    }\n  },\n  \"required\": [\"list\"]\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1264,
+        -288
+      ],
+      "id": "d3ca08fe-8c1b-4812-acb9-59cd895fe8f2",
+      "name": "Structured Output"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        -288
+      ],
+      "id": "f16392af-4b9e-4cfe-b5b1-cb6869c10431",
+      "name": "Gemini",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "A0QB5wwODksQdJUX",
+          "name": "Gemini by production"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        2288,
+        -288
+      ],
+      "id": "944a0222-983e-4953-b40d-1eba8e10c483",
+      "name": "Gemini 1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "A0QB5wwODksQdJUX",
+          "name": "Gemini by production"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"list_not_double\": {\n      \"type\": \"array\",\n      \"items\": {\n          \"customer_name\": { \"type\": \"string\" },\n          \"issue\": { \"type\": \"string\" }\n        },\n        \"required\": [\n          \"customer_name\",\n          \"issue\"\n        ]\n      },\n    \"double_pairs\": {\n      \"type\": \"array\",\n      \"items\": {\n          \"customer_name_double\": { \"type\": \"string\" },\n          \"issue_double\": { \"type\": \"string\" },\n          \"summary_double\": { \"type\": \"string\" }\n        },\n        \"required\": [\n          \"customer_name_double\",\n          \"issue_double\",\n          \"summary_double\"\n        ]\n      },\n    \"required\": [\n      \"list_not_double\",\n      \"double_pairs\"\n    ]\n    }\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        2432,
+        -288
+      ],
+      "id": "49dc5559-85b0-4c9c-b95d-4ef1422bab35",
+      "name": "Structured Output 1"
+    },
+    {
+      "parameters": {
+        "tableId": "Log tạm ticket",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "customer_name",
+              "fieldValue": "={{ $json.customer_name }}"
+            },
+            {
+              "fieldId": "customer_id_jira",
+              "fieldValue": "={{ $json.customer_id_jira }}"
+            },
+            {
+              "fieldId": "issue",
+              "fieldValue": "={{ $json.issue }}"
+            },
+            {
+              "fieldId": "priority",
+              "fieldValue": "={{ $json.priority }}"
+            },
+            {
+              "fieldId": "pic_id_jira",
+              "fieldValue": "={{ $json.pic_id_jira }}"
+            },
+            {
+              "fieldId": "time_raise",
+              "fieldValue": "={{ $json.time_raise }}"
+            },
+            {
+              "fieldId": "time_response",
+              "fieldValue": "={{ $json.time_response }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        1664,
+        -480
+      ],
+      "id": "41a39745-3497-44b7-b24e-3f8db8244c44",
+      "name": "Ghi tạm ticket",
+      "executeOnce": false,
+      "credentials": {
+        "supabaseApi": {
+          "id": "AJhYSoEU1tzos7Ut",
+          "name": "Supabase - Log Ticket Jira"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('Gộp cuộc trò chuyện').item.json.conversation }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "=## Vai trò\n- Bạn là chuyên gia phân tích hội thoại hỗ trợ khách hàng (CS Analyst).\n- Nhiệm vụ: Đọc log chat theo từng group và trích xuất các Issue của KHÁCH HÀNG cần xử lý.\n\n## Quy ước ID\n- ID = 2000189048102850981: Nhân viên hỗ trợ(Agent / Smartlog care).\n- Các ID khác: Khách hàng.\n\n## Định dạng log & định nghĩa thời gian (RẤT QUAN TRỌNG)\n- Mỗi dòng log có dạng: [<timestamp>] - [<sender_id>]: <message>\n- <timestamp> là thời điểm gửi tin nhắn của dòng đó.\n- <sender_id> là ID người gửi của dòng đó.\n- Tuyệt đối KHÔNG coi <timestamp> và <sender_id> là “mã tham chiếu”.\n\n## Định nghĩa Issue (RẤT QUAN TRỌNG)\n- Một Issue là một yêu cầu / lỗi / câu hỏi do khách hàng (sender_id ≠ Agent) đưa ra và cần phản hồi hoặc xử lý từ phía Smartlog care.\n- KHÔNG tạo Issue cho các đoạn khách hàng tự trao đổi/giải đáp nội bộ với nhau trong group nếu không có dấu hiệu cần Agent can thiệp.\n- Không tạo Issue chỉ từ trao đổi nội bộ của Agent (ví dụ Agent hỏi team khác), trừ khi nó đang phản hồi/đang xử lý Issue do khách hàng đã nêu.\n\n## Quy tắc tách Issue\nTách thành các Issue riêng nếu thỏa một trong các điều kiện sau:\n1. Khác chủ đề (ví dụ: in nhãn pallet với phân quyền tài khoản).\n2. Cùng chủ đề nhưng khác mã tham chiếu (Order ID / Trip ID / DO / DI / ST…).\n3. Nếu một tin nhắn chứa nhiều mã tham chiếu:\n- Nếu cùng một lỗi/hiện tượng áp cho tất cả mã → 1 Issue (summary nói “nhiều mã”).\n- Nếu mô tả nhiều lỗi khác nhau hoặc tình trạng khác nhau → tách theo lỗi hoặc theo mã.\n4. Khách hàng đổi ngữ cảnh đột ngột sang vấn đề mới.\n\n## Quy tắc nhận diện mã tham chiếu (CHỐNG NHẦM ID/TIMESTAMP)\n- Chỉ dùng mã xuất hiện TRONG NỘI DUNG <message> (phần sau dấu “:”), tuyệt đối không lấy từ header dạng: [<timestamp>] hoặc [<sender_id>]\n- Tuyệt đối KHÔNG coi là mã tham chiếu đối với:\n  + timestamp ISO 8601 như “2026-01-29T04:08:45.878+00:00”\n  + sender_id trong ngoặc vuông như “[5974655443722306081]”\n- Mã tham chiếu hợp lệ có thể là: DI…, DO…, ST…, THP…, hoặc chuỗi số/chuỗi mã khác do người dùng nêu trong nội dung (ví dụ “1301571658”, “27118477”…).\n\n## Priority (Độ ưu tiên)\n- Trả về \"2\" (High) nếu có dấu hiệu block vận hành ngay hoặc khẩn cấp, ví dụ:\n  + Có từ khóa: “gấp”, “khẩn”, “xe đang chờ”, “deadline”, “cực kỳ bức xúc”.\n  + Hoặc lỗi làm ngừng/không thực hiện được tác vụ chính: không đồng bộ, không post, không thấy đơn, không đến điểm, không in được, lỗi 4xx/5xx… và gây ảnh hưởng vận hành.\n- Các trường hợp còn lại → \"3\" (Medium).\n\n## Lọc nhiễu\n- Bỏ qua message:\n  + chỉ là “null” / rỗng,\n  + chỉ tag tên không có nội dung thực,\n  + hỏi tiến độ xử lý vấn đề,\n  + những yêu cầu liên quan đến lỗi cũ,\n  + những yêu cầu không rõ ràng, không nêu rõ cần xử lý vấn đề gì,\n  + cảm ơn xã giao nếu không kèm vấn đề.\n- Không tạo Issue MỚI chỉ từ câu “hỏi tiến độ / check chưa / khi nào xong…”.\n\n## Quy tắc loại bỏ trao đổi nội bộ phía khách (RẤT QUAN TRỌNG)\n- KHÔNG tạo Issue nếu nội dung chỉ là khách hàng trao đổi/giải đáp nội bộ với nhau và không có dấu hiệu cần Smartlog care hỗ trợ.\n- KHÔNG tạo Issue nếu nội dung tin nhắn không có @ một hoặc nhiều trong những ID sau:\n  * 415587858049170191\n  * 6524646015799684167\n  * 5218308528688667040\n  * 2088806544936622647\n  * 8726165149123762898\n  * 52052272771891827\n  * 970242928192864701\n  * 1251827154667336852\n- Ví dụ các trường hợp loại bỏ:\n  + Một khách hỏi và một khách khác trả lời/hướng dẫn luôn.\n  + Khách tự phân công nội bộ, nhắc nhau thao tác, cập nhật trạng thái nội bộ (“để anh xử lý”, “em check rồi”, “team mình làm như này”…).\n  + Nội dung không yêu cầu Smartlog can thiệp (không nhờ kiểm tra hệ thống, không nhờ thao tác từ phía Smartlog).\n- VẪN giữ Issue nếu có dấu hiệu cần Agent, ví dụ:\n  + Lỗi/hệ thống cần Smartlog kiểm tra (không đồng bộ, không thấy đơn, lỗi 4xx/5xx, không in được…).\n  + Yêu cầu thao tác từ phía Smartlog (mở quyền, reset, chỉnh dữ liệu, xử lý đồng bộ, can thiệp hệ thống…).\n\n## Trích xuất thời gian time_raise & time_response (BẮT BUỘC)\nVới mỗi Issue:\n- \"time_raise\": Là timestamp của DÒNG ĐẦU TIÊN mà khách hàng nêu Issue đó.\n- \"time_response\":\n  + Là timestamp của DÒNG ĐẦU TIÊN của Agent (ID = 2000189048102850981) phản hồi trực tiếp Issue đó SAU time_raise.\n  + Nếu Agent không phản hồi trong đoạn log cung cấp → trả về null.\n  + Nếu Agent phản hồi nhiều lần → chỉ lấy lần phản hồi đầu tiên.\n\n## Yêu cầu đầu ra (JSON Format)\n- Chỉ trả về JSON thuần (không markdown, không giải thích thêm).\n- Trả về một mảng (Flat Array), mỗi object có cấu trúc:\n[\n{\n\"customer_name\": Luôn nhận giá trị \"{{ $json.khach_hang }}\",\n\"customer_id_jira\": Luôn nhận giá trị \"{{ $json.id_jira }}\",\n\"pic_id_jira\": Luôn nhận giá trị \"{{ $json.pic_id_jira }}\",\n\"issue\": Tóm tắt vấn đề trong tối đa 10 từ,\n\"priority\": \"3\" hoặc \"2\",\n\"time_raise\": \"<timestamp ISO từ log>\",\n\"time_response\": \"<timestamp ISO từ log>\" hoặc null\n}\n]\n\n## Lưu ý quan trọng\n- Tuyệt đối không bịa đặt mã đơn hàng hoặc thông tin không có trong log.\n- Nếu một hội thoại không có issue thực tế (chỉ chào hỏi/test/null), hoặc nằm trong trường hợp lọc nhiễu/trao đổi nội bộ phía khách, hoặc issue đã được khách khác giải quyết xong → không trả về object cho hội thoại đó."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        1120,
+        -480
+      ],
+      "id": "7b0c7136-b1ad-482a-abbe-e6bbf9d4e401",
+      "name": "Tạo issue",
+      "executeOnce": false
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=List A: \n{{ $(\"Tách output\").all().map(item => {\n  return {\n    customer_name: item.json.customer_name,\n    issue: item.json.issue,\n  }\n}).toJsonString() }}\n\nList B: \n{{ $(\"Lấy trường summary\").all().map(item => item.json).toJsonString() }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "=Role: Bạn là chuyên gia làm sạch dữ liệu ticket và đối soát trùng lặp theo khách hàng.\n\nInput:\n- List A: mảng JSON các object { \"customer_name\": \"...\", \"issue\": \"...\" }\n- List B: mảng JSON các object { \"summary\": \"...\" }\n\nGoal:\n- Lọc List A bằng cách LOẠI BỎ (xóa) những item trong List A nếu issue của nó đã xuất hiện trong List B theo đúng khách hàng.\n- Trả về danh sách các cặp (issue, summary) được coi là trùng nhau.\n\nBước 1 — Chuẩn hóa (Normalization) áp dụng cho mọi so sánh:\n- Chuyển về UPPERCASE.\n- Bỏ dấu tiếng Việt (VD: \"TÍN NGHĨA\" -> \"TIN NGHIA\").\n- Trim khoảng trắng, gộp nhiều khoảng trắng thành 1.\n- Với customer_name: bỏ các ký tự phân tách phổ biến như \"_\", \"-\", \".\", \",\" (coi như khoảng trắng), rồi trim lại.\n\nBước 2 — Trích customer từ summary của List B:\n- Summary thường có dạng: \"[Test] [CUSTOMER] [NỘI DUNG]\" hoặc \"[Autolog] [CUSTOMER] [NỘI DUNG]\".\n- Lấy CUSTOMER là chuỗi nằm trong cặp ngoặc vuông thứ 2.\n  Ví dụ: \"[Test] [SBC] [....]\" -> \"SBC\"\n- Sau đó chuẩn hóa CUSTOMER theo Bước 1 để ra summary_customer_norm.\n\nBước 3 — Trích mã tham chiếu (reference codes):\n- Mã tham chiếu là các chuỗi xuất hiện NGUYÊN VĂN trong issue/summary. TUYỆT ĐỐI KHÔNG BỊA.\n- Cần trích các pattern phổ biến sau (nếu có):\n  - DI\\d+  (ví dụ DI1760154)\n  - DO\\d+  (ví dụ DO12345)\n  - ST\\d+\n  - THP\\d+\n  - PO[:\\s]*\\d+ hoặc \"PO\" kèm số (ví dụ \"PO: 1100002543\")\n  - Chuỗi số dài (>=6 chữ số) (ví dụ 1100002543, 1301571658)\n- Lưu ý: chỉ dùng những mã thực sự xuất hiện trong text.\n\nBước 4 — Điều kiện để coi 1 item ở List A là \"đã xuất hiện\" trong List B (và phải bị xóa):\nMột issue A được coi là đã xuất hiện nếu thỏa:\nA) Khớp khách hàng:\n   - customer_norm của A phải bằng summary_customer_norm của B (so sánh sau chuẩn hóa ở Bước 1 & 2)\n\nVÀ B) Khớp theo nội dung, theo thứ tự ưu tiên sau:\n\n(1) MATCH MÃ THAM CHIẾU (ưu tiên cao nhất, chắc chắn):\n- Nếu A và B (cùng customer) có ÍT NHẤT 1 mã tham chiếu trùng nhau -> coi là trùng -> XÓA A.\n\n(2) MATCH THEO “BẢN CHẤT / Ý ĐỊNH” (dùng khi KHÔNG có mã tham chiếu trùng):\n- Chỉ xét trong cùng customer (sau chuẩn hóa).\n- Coi A trùng với B nếu:\n  a) Nội dung nói về CÙNG MỘT VẤN ĐỀ CỐT LÕI (same underlying issue/request), không chỉ giống vài từ chung.\n  VÀ\n  b) Có ÍT NHẤT 1 \"ANCHOR\" (chi tiết neo) trùng hoặc tương đương rõ ràng giữa issue và summary, ví dụ:\n     - cùng đối tượng/chức năng (VD: \"bảng lương tài xế/lương cơ bản\", \"phân quyền tài khoản\", \"không hiển thị giá\", \"hóa đơn/PO\", \"đồng bộ đơn hàng\", \"không xác nhận chuyến\", \"đổi loại xe 7T/15T\", \"lệch số liệu kho vs TMS\"...)\n     - hoặc cùng thực thể cụ thể (tên màn hình, vai trò tài khoản, module, bước thao tác, chứng từ).\n- Nếu chỉ tương đồng chung chung mà KHÔNG có anchor -> KHÔNG xóa.\n\n(3) CẤM MATCH MƠ HỒ:\n- Nếu không thỏa (1) hoặc (2) thì KHÔNG được xóa A.\n\nQuy tắc bổ sung để tránh xóa nhầm:\n- Nếu summary mang tính chung chung (chỉ \"HOI CACH\", \"KIEM TRA\", \"YEU CAU TRAO DOI\", \"HUONG DAN\"...) và không có mã tham chiếu -> KHÔNG dùng summary đó để xóa theo (2).\n- Không bao giờ xóa ticket của khách hàng khác, dù nội dung giống nhau.\n\nQuy tắc ghi nhận match:\n- Với mỗi item A, nếu match được nhiều summary B, chỉ chọn 1 summary tốt nhất theo ưu tiên:\n  1) Có nhiều mã tham chiếu trùng hơn\n  2) Nếu hòa: summary có anchor cụ thể hơn (ít chung chung hơn)\n  3) Nếu hòa: chọn summary xuất hiện sớm hơn trong List B\n\nOutput:\n- BẮT BUỘC chỉ trả về JSON, không giải thích\n- Trả về object JSON có cấu trúc:\n\n{\n  \"list_not_double\": [                // List A sau khi loại bỏ các issue đã match\n    {\n      \"customer_name\": \"...\",         // customer_name gốc từ List A (chưa normalize)\n      \"issue\": \"...\"                  // issue gốc từ List A\n    }\n  ],\n  \"double_pairs\": [\n    {\n      \"customer_name_double\": \"...\",         // customer_name gốc từ List A (chưa normalize)\n      \"issue_double\": \"...\",                 // issue gốc từ List A\n      \"summary_double\": \"...\"                // summary gốc từ List B\n    }\n  ]\n}"
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        2288,
+        -480
+      ],
+      "id": "6a2ca889-14af-4841-af29-0be9fbdc68d4",
+      "name": "Check double",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://gosmartlog.atlassian.net/rest/api/3/issue",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "authorization",
+              "value": "Basic eW91ci1lbWFpbEBzbWFydGxvZy52bjpZT1VSX0FQSV9UT0tFTg=="
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"fields\": {\n    \"project\": {\n      \"key\": \"AM\"\n    },\n    \"issuetype\": {\n      \"id\": \"10808\"\n    },\n    \"summary\": \"[Autolog] [{{ $json.customer_name }}] [{{ $json.issue }}]\",\n    \"description\": {\n      \"type\": \"doc\",\n      \"version\": 1,\n      \"content\": [\n        {\n          \"type\": \"paragraph\",\n          \"content\": [\n            {\n              \"text\": \"{{ $json.issue }}\",\n              \"type\": \"text\"\n            }\n          ]\n        }\n      ]\n    },\n    \"priority\": {\n      \"id\": \"{{ $json.priority }}\"\n    },\n    \"assignee\": {\n      \"id\": \"{{ $json.pic_id_jira }}\"\n    },\n    \"reporter\": {\n      \"id\": \"{{ $json.pic_id_jira }}\"\n    },\n    \"customfield_12129\": \"{{ new Date($json.time_raise).toISOString() }}\", \n    \"customfield_12131\": \"{{ new Date($json.time_response).toISOString() }}\",\n    \"customfield_12492\": {\n      \"id\": \"13097\"\n    },\n    \"customfield_10998\": {\n      \"id\": \"{{ $json.customer_id_jira }}\"\n    }\n  }\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        3232,
+        -656
+      ],
+      "id": "a0b40374-6ad6-45de-aef8-801b887c561e",
+      "name": "JIRA tạo ticket ko null",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "LDKEx7vZLIkzC4hA",
+          "name": "Jira - log ASM"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1nLATen8idDIFo51UaSPYSh7W_yQsB9n_AcXvjjwsmWE",
+          "mode": "list",
+          "cachedResultName": "Log ticket Jira",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1nLATen8idDIFo51UaSPYSh7W_yQsB9n_AcXvjjwsmWE/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Các ticket",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1nLATen8idDIFo51UaSPYSh7W_yQsB9n_AcXvjjwsmWE/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "created_at": "={{ $('Lấy các ticket không trùng').item.json.created_at }}",
+            "customer_name": "={{ $('Lấy các ticket không trùng').item.json.customer_name }}",
+            "customer_id_jira": "={{ $('Lấy các ticket không trùng').item.json.customer_id_jira }}",
+            "issue": "={{ $('Lấy các ticket không trùng').item.json.issue }}",
+            "priority": "={{ $('Lấy các ticket không trùng').item.json.priority }}",
+            "pic_id_jira": "={{ $('Lấy các ticket không trùng').item.json.pic_id_jira }}",
+            "time_raise": "={{ $('Lấy các ticket không trùng').item.json.time_raise }}",
+            "time_response": "={{ $('Lấy các ticket không trùng').item.json.time_response }}",
+            "id": "={{ $('Lấy các ticket không trùng').item.json.id }}",
+            "ticket_name": "=[Test] [{{ $('Lấy các ticket không trùng').item.json.customer_name }}] [{{ $('Lấy các ticket không trùng').item.json.issue }}]",
+            "key": "={{ $json.key }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "key",
+              "displayName": "key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "customer_name",
+              "displayName": "customer_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "customer_id_jira",
+              "displayName": "customer_id_jira",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "issue",
+              "displayName": "issue",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ticket_name",
+              "displayName": "ticket_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "pic_id_jira",
+              "displayName": "pic_id_jira",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "time_raise",
+              "displayName": "time_raise",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "time_response",
+              "displayName": "time_response",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3440,
+        -656
+      ],
+      "id": "e99d4cf8-3904-4775-af6b-d627908ac33d",
+      "name": "Ghi những ticket ko trùng ko null vào sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "20R0P5rlxJl4GAjJ",
+          "name": "Google Sheets - n8n-GoogleSheet - nhi.nguyen@gosmartlog.com"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://gosmartlog.atlassian.net/rest/api/3/issue",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "authorization",
+              "value": "Basic eW91ci1lbWFpbEBzbWFydGxvZy52bjpZT1VSX0FQSV9UT0tFTg=="
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"fields\": {\n    \"project\": {\n      \"key\": \"AM\"\n    },\n    \"issuetype\": {\n      \"id\": \"10808\"\n    },\n    \"summary\": \"[Autolog] [{{ $json.customer_name }}] [{{ $json.issue }}]\",\n    \"description\": {\n      \"type\": \"doc\",\n      \"version\": 1,\n      \"content\": [\n        {\n          \"type\": \"paragraph\",\n          \"content\": [\n            {\n              \"text\": \"{{ $json.issue }}\",\n              \"type\": \"text\"\n            }\n          ]\n        }\n      ]\n    },\n    \"priority\": {\n      \"id\": \"{{ $json.priority }}\"\n    },\n    \"assignee\": {\n      \"id\": \"{{ $json.pic_id_jira }}\"\n    },\n    \"reporter\": {\n      \"id\": \"{{ $json.pic_id_jira }}\"\n    },\n    \"customfield_12129\": \"{{ new Date($json.time_raise).toISOString() }}\",\n    \"customfield_12492\": {\n      \"id\": \"13097\"\n    },\n    \"customfield_10998\": {\n      \"id\": \"{{ $json.customer_id_jira }}\"\n    }\n  }\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        3232,
+        -480
+      ],
+      "id": "50d1e156-e10e-481b-9d22-7ec51383354c",
+      "name": "JIRA tạo ticket null",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "LDKEx7vZLIkzC4hA",
+          "name": "Jira - log ASM"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1nLATen8idDIFo51UaSPYSh7W_yQsB9n_AcXvjjwsmWE",
+          "mode": "list",
+          "cachedResultName": "Log ticket Jira",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1nLATen8idDIFo51UaSPYSh7W_yQsB9n_AcXvjjwsmWE/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1nLATen8idDIFo51UaSPYSh7W_yQsB9n_AcXvjjwsmWE/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "created_at": "={{ $('Lấy các ticket không trùng').item.json.created_at }}",
+            "customer_name": "={{ $('Lấy các ticket không trùng').item.json.customer_name }}",
+            "customer_id_jira": "={{ $('Lấy các ticket không trùng').item.json.customer_id_jira }}",
+            "issue": "={{ $('Lấy các ticket không trùng').item.json.issue }}",
+            "priority": "={{ $('Lấy các ticket không trùng').item.json.priority }}",
+            "pic_id_jira": "={{ $('Lấy các ticket không trùng').item.json.pic_id_jira }}",
+            "time_raise": "={{ $('Lấy các ticket không trùng').item.json.time_raise }}",
+            "time_response": "null",
+            "id": "={{ $('Check response null').item.json.id }}",
+            "ticket_name": "=[Test] [{{ $('Lấy các ticket không trùng').item.json.customer_name }}] [{{ $('Lấy các ticket không trùng').item.json.issue }}]",
+            "key": "={{ $json.key }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "key",
+              "displayName": "key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "customer_name",
+              "displayName": "customer_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "customer_id_jira",
+              "displayName": "customer_id_jira",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "issue",
+              "displayName": "issue",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ticket_name",
+              "displayName": "ticket_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "pic_id_jira",
+              "displayName": "pic_id_jira",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "time_raise",
+              "displayName": "time_raise",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "time_response",
+              "displayName": "time_response",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3440,
+        -480
+      ],
+      "id": "c186b5b1-1b90-428a-b1a1-29379721af03",
+      "name": "Ghi những ticket ko trùng null vào sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "20R0P5rlxJl4GAjJ",
+          "name": "Google Sheets - n8n-GoogleSheet - nhi.nguyen@gosmartlog.com"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "output.list_not_double",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        2608,
+        -640
+      ],
+      "id": "ecf8cb3c-2586-41a3-9def-2768e85cad8a",
+      "name": "Tách nhánh ko double"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "output.double_pairs",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        2608,
+        -304
+      ],
+      "id": "24d5648e-4b04-4752-a841-fe174b8e8985",
+      "name": "Tách nhánh double"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1nLATen8idDIFo51UaSPYSh7W_yQsB9n_AcXvjjwsmWE",
+          "mode": "list",
+          "cachedResultName": "Log ticket Jira",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1nLATen8idDIFo51UaSPYSh7W_yQsB9n_AcXvjjwsmWE/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1nLATen8idDIFo51UaSPYSh7W_yQsB9n_AcXvjjwsmWE/edit#gid=0"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "ticket_name",
+              "lookupValue": "={{ $('Tách nhánh double').item.json.summary_double }}"
+            },
+            {
+              "lookupColumn": "time_response",
+              "lookupValue": "null"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3024,
+        -304
+      ],
+      "id": "605ba8fd-5648-4175-b6b3-4385a52a2467",
+      "name": "Lấy vừa trùng vừa null",
+      "alwaysOutputData": false,
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "20R0P5rlxJl4GAjJ",
+          "name": "Google Sheets - n8n-GoogleSheet - nhi.nguyen@gosmartlog.com"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "Log tạm ticket",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "issue",
+              "keyValue": "={{ $json.issue }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2816,
+        -640
+      ],
+      "id": "466e9598-7f91-4ec5-b190-def38e5da6ad",
+      "name": "Lấy các ticket không trùng",
+      "credentials": {
+        "supabaseApi": {
+          "id": "AJhYSoEU1tzos7Ut",
+          "name": "Supabase - Log Ticket Jira"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0cdf3f8a-b399-4bca-bb80-f9d7b49c10a5",
+              "leftValue": "={{ $json.time_response }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3024,
+        -640
+      ],
+      "id": "474028a7-5db3-453a-b5db-c36d8e439852",
+      "name": "Check response null"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "tableId": "Log tạm ticket",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "issue",
+              "keyValue": "={{ $json.ticket_name }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        3232,
+        -304
+      ],
+      "id": "4a0404e6-9bfa-48d7-b36e-89f1490db249",
+      "name": "Lấy lại thông tin",
+      "credentials": {
+        "supabaseApi": {
+          "id": "AJhYSoEU1tzos7Ut",
+          "name": "Supabase - Log Ticket Jira"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "Log tạm ticket",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "issue",
+              "condition": "eq",
+              "keyValue": "=\"{{ $json.issue_double }}\""
+            },
+            {
+              "keyName": "customer_name",
+              "condition": "eq",
+              "keyValue": "=\"{{ $json.customer_name_double }}\""
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "issue",
+              "fieldValue": "={{ $json.summary_double }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2816,
+        -304
+      ],
+      "id": "789401ae-21da-4cbf-bc90-509aea64f2ef",
+      "name": "Ghi lại theo tên ticket đã có",
+      "credentials": {
+        "supabaseApi": {
+          "id": "AJhYSoEU1tzos7Ut",
+          "name": "Supabase - Log Ticket Jira"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "af25c0bf-5a64-4039-a73c-76fd1527156e",
+              "leftValue": "={{ $json.time_response }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3648,
+        -304
+      ],
+      "id": "ef2545fe-6853-41a3-810e-d6ca000322ef",
+      "name": "Check nếu time_response không null"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "98596175-18e5-4259-b72e-eebaf61de5a8",
+              "name": "key",
+              "value": "={{ $('Lấy vừa trùng vừa null').item.json.key }}",
+              "type": "string"
+            },
+            {
+              "id": "17113045-215f-40b8-9d8a-1fb96d5d07e8",
+              "name": "time_response",
+              "value": "={{ $json.time_response }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3440,
+        -304
+      ],
+      "id": "61acf5b6-4aff-42eb-91b1-ed05490fbf13",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://gosmartlog.atlassian.net/rest/api/3/issue/{{ $json.key }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "authorization",
+              "value": "Basic eW91ci1lbWFpbEBzbWFydGxvZy52bjpZT1VSX0FQSV9UT0tFTg=="
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"fields\": {\n    \"customfield_12131\": \"{{ $json.time_response }}\"\n  }\n} ",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        3856,
+        -320
+      ],
+      "id": "6470ea40-28f7-4afe-b131-49dab7ec7904",
+      "name": "Update thời gian phản hồi trên Jira",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "LDKEx7vZLIkzC4hA",
+          "name": "Jira - log ASM"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "message",
+          "mode": "list",
+          "cachedResultName": "message"
+        },
+        "where": {
+          "values": [
+            {
+              "column": "send_at",
+              "condition": ">",
+              "value": "={{ $now.minus(1, 'hour') }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        288,
+        -608
+      ],
+      "id": "2bb658a3-630a-490c-9dde-c133ecbeec26",
+      "name": "Lấy tin nhắn từ db",
+      "credentials": {
+        "postgres": {
+          "id": "eQOCmVgJrI9o6mIe",
+          "name": "zalo_db"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "15p": {
+      "main": [
+        [
+          {
+            "node": "Lấy tin nhắn",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gộp cuộc trò chuyện": {
+      "main": [
+        [
+          {
+            "node": "Lấy tên group + id jira",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lấy tin nhắn": {
+      "main": [
+        [
+          {
+            "node": "Gộp cuộc trò chuyện",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lấy ticket Jira 2 ngày gần đây": {
+      "main": [
+        [
+          {
+            "node": "Lấy trường summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lấy trường summary": {
+      "main": [
+        [
+          {
+            "node": "Check double",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tách output": {
+      "main": [
+        [
+          {
+            "node": "Ghi tạm ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lấy tên group + id jira": {
+      "main": [
+        [
+          {
+            "node": "id_jira not null",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "id_jira not null": {
+      "main": [
+        [
+          {
+            "node": "Tạo issue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Tạo issue",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Tạo issue",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini 1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Check double",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output 1": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Check double",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ghi tạm ticket": {
+      "main": [
+        [
+          {
+            "node": "Lấy ticket Jira 2 ngày gần đây",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tạo issue": {
+      "main": [
+        [
+          {
+            "node": "Tách output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check double": {
+      "main": [
+        [
+          {
+            "node": "Tách nhánh ko double",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Tách nhánh double",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "JIRA tạo ticket ko null": {
+      "main": [
+        [
+          {
+            "node": "Ghi những ticket ko trùng ko null vào sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ghi những ticket ko trùng ko null vào sheet": {
+      "main": [
+        []
+      ]
+    },
+    "JIRA tạo ticket null": {
+      "main": [
+        [
+          {
+            "node": "Ghi những ticket ko trùng null vào sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ghi những ticket ko trùng null vào sheet": {
+      "main": [
+        []
+      ]
+    },
+    "Tách nhánh ko double": {
+      "main": [
+        [
+          {
+            "node": "Lấy các ticket không trùng",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tách nhánh double": {
+      "main": [
+        [
+          {
+            "node": "Ghi lại theo tên ticket đã có",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lấy các ticket không trùng": {
+      "main": [
+        [
+          {
+            "node": "Check response null",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check response null": {
+      "main": [
+        [
+          {
+            "node": "JIRA tạo ticket ko null",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "JIRA tạo ticket null",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lấy vừa trùng vừa null": {
+      "main": [
+        [
+          {
+            "node": "Lấy lại thông tin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lấy lại thông tin": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ghi lại theo tên ticket đã có": {
+      "main": [
+        [
+          {
+            "node": "Lấy vừa trùng vừa null",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check nếu time_response không null": {
+      "main": [
+        [
+          {
+            "node": "Update thời gian phản hồi trên Jira",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Check nếu time_response không null",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update thời gian phản hồi trên Jira": {
+      "main": [
+        []
+      ]
+    },
+    "Lấy tin nhắn từ db": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Asia/Ho_Chi_Minh",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "60c45a13-6eae-44b4-94c0-bcae19158b4f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "82351edfdd9467b7d9928842289abc853f09c4839a461ae6be69051e60469acc"
+  },
+  "id": "KfprDSuvmLHksZBO",
+  "tags": []
+}
